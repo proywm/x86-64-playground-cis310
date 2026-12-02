@@ -1,5 +1,5 @@
 {
-  "id": "playground/v1"
+  "id": "playground/v1",
   "name": "x64 playground",
   "short_name": "x64",
   "description": "An online assembly editor and debugger for the x86-64 architecture. The quickest way to run, debug, and share assembly snippets for a wide range of amd64 assemblers - GNU binutils, Fasm, Nasm",
