@@ -27,7 +27,7 @@ $: canstart =
 $: canstep = canStep($blinkStore);
 
 function canStep(snapshot) {
-	return snapshot.state === blink.states.PROGRAM_RUNNING && !blink.runningToBreakpoint;
+	return snapshot.state === blink.states.PROGRAM_RUNNING && !blink.runningToBreakpoint && !blink.nativeExecutionPending;
 }
 
 $: cancompile =

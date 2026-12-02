@@ -38,6 +38,18 @@ The website will be availabe at http://localhost:5173
 - Click the circle beside an instruction in **Disassembly** to set or remove a breakpoint. **continue** stops before that instruction executes. Use **stepi** to execute it or **continue** to resume. Assembling or loading a new program clears breakpoints.
 - With breakpoints set, the debugger runs in short batches and yields to the browser. It pauses after 100,000 instructions if no breakpoint is reached. Continue again to run farther.
 
+### Execution cycle
+
+Open **Execution cycle** above the disassembly after compiling a program.
+**Step phase** previews the bytes at RIP in Fetch, reveals the decoded instruction
+in Decode, and runs one emulator instruction in Execute. **Step instruction**
+runs all three phases at once. The diagram shows actual register and flag changes
+and compares the first 64 bytes of the writable data segment before and after the
+instruction. Use **Memory** to inspect other addresses.
+
+Fetch and Decode are teaching views built from the loaded program and
+disassembly. Execute uses Blink's normal single-instruction step.
+
 ## Recommended IDE Setup
 
 [VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).

@@ -270,6 +270,7 @@ export class Blink {
 	readonly breakpoints = new Set<bigint>();
 	breakpointStatus = "";
 	runningToBreakpoint = false;
+	nativeExecutionPending = false;
 	dataAddress: bigint | null = null;
 	#debugGeneration = 0;
 	#debugSteps = 0;
@@ -312,6 +313,7 @@ export class Blink {
 	#resetDebugger() {
 		this.#debugGeneration++;
 		this.runningToBreakpoint = false;
+		this.nativeExecutionPending = false;
 		this.breakpoints.clear();
 		this.breakpointStatus = "";
 		this.dataAddress = null;
@@ -572,7 +574,14 @@ export class Blink {
         // The emulator paused to free the js event loop.
         if(code === sigtrap_codes.BLINK_PREEMPT){
             console.log("preempt");
+            const program = this.state === this.states.PROGRAM_RUNNING;
+            if (program && !this.nativeExecutionPending) {
+                this.nativeExecutionPending = true;
+                this.#refreshDebugger();
+            }
             requestAnimationFrame(() => {
+                if (program && !this.nativeExecutionPending) return;
+                if (program) this.nativeExecutionPending = false;
                 this.#timingResume();
                 this.Module._blinkenlib_preempt_resume();
                 this.#timingPause();
@@ -877,13 +886,13 @@ export class Blink {
     }
 
 	stepi() {
-		if (this.runningToBreakpoint) return;
+		if (this.runningToBreakpoint || this.nativeExecutionPending) return;
 		this.breakpointStatus = "";
 		this.Module._blinkenlib_stepi();
 	}
 
 	continue() {
-		if (this.runningToBreakpoint) return;
+		if (this.runningToBreakpoint || this.nativeExecutionPending) return;
 		if (this.breakpoints.size) this.#runToBreakpoint(true);
 		else this.Module._blinkenlib_continue();
 	}

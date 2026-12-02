@@ -1,5 +1,6 @@
 <script>
 import { onMount } from "svelte";
+import ExecutionCycle from "./ExecutionCycle.svelte";
 import { blinkStore, manual_render } from "../core/store";
 
 const blink = blinkStore.getInstance();
@@ -14,6 +15,26 @@ let disassebly_fail = false;
 let breakpointStatus = '';
 let breakpointCount = 0;
 let breakpointRunning = false;
+let showCycle = false;
+let instruction = null;
+
+function updateInstruction() {
+  instruction = null;
+  if (!showCycle || !elem || $blinkStore.state !== blink.states.PROGRAM_RUNNING || disassebly_fail) return;
+  const address = blink.instructionAddress;
+  // Locate RIP rather than using Blink's row index, which can highlight the last executed instruction.
+  for (const row of elem.rows) {
+    const addressButton = row.querySelector('button[data-address]');
+    if (!addressButton || BigInt('0x' + addressButton.dataset.address) !== address) continue;
+    const bytes = row.querySelector('td.hex')?.textContent.replace(/\s/g, '');
+    instruction = {
+      address,
+      mnemonic: row.querySelector('td.str')?.textContent.trim() ?? '',
+      byteCount: bytes && /^[a-f0-9]+$/i.test(bytes) && bytes.length % 2 === 0 ? bytes.length / 2 : 0,
+    };
+    return;
+  }
+}
 
 function updateBreakpointButtons() {
   breakpointStatus = blink.breakpointStatus;
@@ -61,7 +82,7 @@ function scrollRip(elem, currline) {
 	const n = elem.childNodes[currline];
 	if (n) {
 		n.classList.add("current");
-		if (!isElementInViewport(n)) {
+		if (!showCycle && !isElementInViewport(n)) {
 			n.scrollIntoView({ behaviour: "smooth" });
 		}
 	}
@@ -159,15 +180,24 @@ function updateDis() {
 $: if ($manual_render) {
   updateDis();
   updateBreakpointButtons();
+  updateInstruction();
 }
 
 onMount(async () => {
 	updateDis();
   updateBreakpointButtons();
+  updateInstruction();
 });
 </script>
 
 <div class="disass" class:fail={disassebly_fail} class:exit={program_stopped}>
+  <details class="cycle-view" on:toggle={(event) => {
+    showCycle = event.currentTarget.open;
+    updateInstruction();
+  }}>
+    <summary>Execution cycle</summary>
+    {#if showCycle}<ExecutionCycle {instruction} />{/if}
+  </details>
   <div class="breakpoint-bar">
     <span>Breakpoints: {breakpointCount}. Click a circle to toggle.</span>
     <span role="status">{breakpointStatus}</span>
@@ -197,6 +227,8 @@ onMount(async () => {
 </div>
 
 <style>
+  .cycle-view { padding: .4rem .5rem; }
+  summary { cursor: pointer; font-weight: 600; }
   .breakpoint-bar { display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem .5rem; }
   .disass :global(button.breakpoint) {
     background: transparent;
