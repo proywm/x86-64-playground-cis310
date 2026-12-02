@@ -4,10 +4,36 @@ export let address = '';
 export let read = false;
 export let write = false;
 export let alu = false;
+export let packets: Record<string, string>;
+export let motion: number;
 
 $: fetching = phase === 'fetch';
 $: decoding = phase === 'decode';
 $: executing = phase === 'execute';
+$: routes = [
+  { id: 'fetch-address', bus: 'address', lit: fetching, path: 'M109 43 H247' },
+  { id: 'fetch-bytes', bus: 'data', lit: fetching, path: 'M247 68 H214 V88 H109' },
+  { id: 'decode', bus: 'data', lit: decoding, path: 'M64 104 V126' },
+  { id: 'register-control', bus: 'control', lit: executing, path: 'M109 141 H160 V157' },
+  { id: 'alu-control', bus: 'control', lit: executing && alu, path: 'M64 154 V174' },
+  { id: 'alu-input', bus: 'data', lit: executing && alu, path: 'M119 182 H106' },
+  { id: 'alu-result', bus: 'data', lit: executing && alu, path: 'M106 197 H119' },
+  { id: 'data-address', bus: 'address', lit: executing && (read || write), path: 'M180 157 V108 H284 V132' },
+  { id: 'read', bus: 'data', lit: executing && read, path: 'M247 144 H223 V170 H200' },
+  { id: 'write', bus: 'data', lit: executing && write, path: 'M200 185 H225 V157 H247' },
+  { id: 'memory-control', bus: 'control', lit: executing && (read || write), path: 'M18 148 H11 V205 H272 V167' },
+];
+
+function beginPacket(node: SVGGElement) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const animation of node.querySelectorAll<SVGAnimationElement>('animateMotion, animate')) {
+    animation.beginElement();
+  }
+}
+
+function compact(value: string): string {
+  return value.length > 24 ? value.slice(0, 21) + '…' : value;
+}
 </script>
 
 <svg class="datapath" viewBox="0 0 330 218" role="img" aria-label="Teaching datapath with RIP, instruction bytes, decoder, register file, ALU, code memory, and data memory">
@@ -22,28 +48,10 @@ $: executing = phase === 'execute';
   <rect class="area" x="240" y="4" width="87" height="208" rx="12" />
   <text class="area-label" x="249" y="21">Memory</text>
 
-  <path data-route="fetch-address" class="route address" class:lit={fetching}
-    d="M109 43 H247" marker-end="url(#cycle-arrow)" />
-  <path data-route="fetch-bytes" class="route data" class:lit={fetching}
-    d="M247 68 H214 V88 H109" marker-end="url(#cycle-arrow)" />
-  <path data-route="decode" class="route data" class:lit={decoding}
-    d="M64 104 V126" marker-end="url(#cycle-arrow)" />
-  <path data-route="register-control" class="route control" class:lit={executing}
-    d="M109 141 H160 V157" marker-end="url(#cycle-arrow)" />
-  <path data-route="alu-control" class="route control" class:lit={executing && alu}
-    d="M64 154 V174" marker-end="url(#cycle-arrow)" />
-  <path data-route="alu-input" class="route data" class:lit={executing && alu}
-    d="M119 182 H106" marker-end="url(#cycle-arrow)" />
-  <path data-route="alu-result" class="route data" class:lit={executing && alu}
-    d="M106 197 H119" marker-end="url(#cycle-arrow)" />
-  <path data-route="data-address" class="route address" class:lit={executing && (read || write)}
-    d="M180 157 V108 H284 V132" marker-end="url(#cycle-arrow)" />
-  <path data-route="read" class="route data" class:lit={executing && read}
-    d="M247 144 H223 V170 H200" marker-end="url(#cycle-arrow)" />
-  <path data-route="write" class="route data" class:lit={executing && write}
-    d="M200 185 H225 V157 H247" marker-end="url(#cycle-arrow)" />
-  <path data-route="memory-control" class="route control" class:lit={executing && (read || write)}
-    d="M18 148 H11 V205 H272 V167" marker-end="url(#cycle-arrow)" />
+  {#each routes as route (route.id)}
+    <path data-route={route.id} class="route {route.bus}" class:lit={route.lit}
+      d={route.path} marker-end="url(#cycle-arrow)" />
+  {/each}
 
   <g class="node" class:enabled={fetching}>
     <rect x="18" y="29" width="91" height="33" rx="5" />
@@ -78,13 +86,28 @@ $: executing = phase === 'execute';
     <text x="283" y="147">Data</text>
     <text x="283" y="160">memory</text>
   </g>
+
+  {#key motion}
+    {#each routes as route (route.id)}
+      {#if route.lit && packets[route.id]}
+        {@const value = compact(packets[route.id])}
+        {@const width = Math.max(13, value.length * 4.8 + 9)}
+        <g class="packet {route.bus}" use:beginPacket aria-hidden="true" opacity="0">
+          <rect x={-width / 2} y="-9" width={width} height="16" rx="4" />
+          <text y="2">{value}</text>
+          <animateMotion path={route.path} dur="920ms" begin="indefinite" fill="freeze" />
+          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.83;1" dur="920ms" begin="indefinite" fill="freeze" />
+        </g>
+      {/if}
+    {/each}
+  {/key}
 </svg>
 
 <style>
   .datapath {
     display: block;
     width: 100%;
-    max-width: 37rem;
+    max-width: 44rem;
     margin: .3rem auto;
     color: var(--code-font-color, currentColor);
   }
@@ -101,7 +124,11 @@ $: executing = phase === 'execute';
   .value { font-size: 10px; font-family: var(--code-font-family, monospace); }
   .route { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: .22; stroke-linejoin: round; }
   .route.lit { stroke-width: 2.6; opacity: 1; }
-  .route.address.lit { stroke: #d78a18; }
-  .route.data.lit { stroke: #1598c3; }
-  .route.control.lit { stroke: #ef607f; }
+  .address { --bus-color: #d78a18; }
+  .data { --bus-color: #1598c3; }
+  .control { --bus-color: #ef607f; }
+  .route.lit { stroke: var(--bus-color); }
+  .packet rect { fill: var(--theme-hex-bg, Canvas); stroke: var(--bus-color); stroke-width: 1.2; }
+  .packet text { font: 700 8px var(--code-font-family, monospace); text-anchor: middle; fill: currentColor; }
+  @media (prefers-reduced-motion: reduce) { .packet { display: none; } }
 </style>

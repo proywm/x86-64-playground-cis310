@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onDestroy } from 'svelte';
 import { get } from 'svelte/store';
 import ExecutionDatapath from './ExecutionDatapath.svelte';
 import { blinkStore, manual_render } from '../core/store';
@@ -35,126 +36,186 @@ function explainOperation(mnemonic: string) {
 const hex = (value: bigint) => '0x' + value.toString(16);
 const showByte = (byte: number | null) => byte === null ? '??' : byte.toString(16).padStart(2, '0');
 
+type Access = NonNullable<ReturnType<typeof blink.lastDataAccess>>;
+type Trace = {
+  instruction: Instruction;
+  bytes: (number | null)[];
+  nextAddress?: bigint;
+  changes: Change[];
+  read: Access | null;
+  write: Access | null;
+  inputs: string;
+  result: string;
+  message: string;
+};
+
+const newTrace = (instruction: Instruction, bytes: (number | null)[]): Trace => ({
+  instruction, bytes, changes: [], read: null, write: null, inputs: '', result: '', message: '',
+});
+const formatValue = (value: bigint) => value.toString(10);
+function memoryValue(access: Access | null): string {
+  if (!access) return '';
+  if (access.bytes.some(byte => byte === null)) return access.bytes.map(showByte).join(' ');
+  if (access.size > access.bytes.length) return access.bytes.map(showByte).join(' ') + ' …';
+  return formatValue(access.bytes.reduceRight((value, byte) => (value << 8n) + BigInt(byte ?? 0), 0n));
+}
+
 let phase: Phase = 'ready';
 let observedRender = -1;
 let canStep = false;
-let pending: Instruction | null = null;
-let bytes: (number | null)[] = [];
-let nextAddress: bigint | null = null;
-let changes: Change[] = [];
-let writes: { address: bigint; before: number | null; after: number | null }[] = [];
-let message = '';
-$: operation = explainOperation(pending?.mnemonic ?? '');
-$: phaseMessage = phase === 'fetch' ? 'RIP sends an address. Code memory returns instruction bytes.'
-  : phase === 'decode' ? 'The decoder interprets the instruction bytes.'
-  : phase === 'execute' ? (
-    operation.read && operation.write ? 'The modeled operation reads and writes data memory.'
-    : operation.read ? 'Data flows from memory to the CPU.'
-    : operation.write ? 'Data flows from the CPU to memory.'
-    : operation.alu ? 'The ALU operates on its inputs and updates registers or flags.'
-    : 'The emulator executed this instruction.'
-  ) : '';
+let live: Trace | null = null;
+let last: Trace | null = null;
+let replayPhase: Phase | null = null;
+let replayTimer: ReturnType<typeof setTimeout> | undefined;
+let motion = 0;
+
 $: sync($manual_render, $blinkStore.state);
+$: shownPhase = replayPhase ?? phase;
+$: shown = replayPhase ? last : live;
+$: operation = explainOperation(shown?.instruction.mnemonic ?? '');
+$: opcode = shown?.instruction.mnemonic.split(/\s/, 1)[0].toUpperCase() ?? '';
+$: byteText = shown?.bytes.map(showByte).join(' ') ?? '';
+$: packets = shown ? {
+  'fetch-address': hex(shown.instruction.address),
+  'fetch-bytes': byteText,
+  decode: byteText,
+  'register-control': opcode,
+  'alu-control': opcode,
+  'alu-input': shown.inputs,
+  'alu-result': shown.result,
+  'data-address': shown.write ? hex(shown.write.address) : shown.read ? hex(shown.read.address) : '',
+  read: memoryValue(shown.read),
+  write: memoryValue(shown.write),
+  'memory-control': operation.write ? 'WRITE' : 'READ',
+} : {};
 
 function sync(render: number, state: string) {
   canStep = state === blink.states.PROGRAM_RUNNING && !blink.runningToBreakpoint && !blink.nativeExecutionPending;
   if (render === observedRender) return;
   observedRender = render;
+  stopReplay();
   phase = 'ready';
-  pending = null;
-  bytes = [];
-  nextAddress = null;
-  changes = [];
-  writes = [];
-  message = '';
+  live = null;
+  last = null;
 }
 
 function fetch() {
   const address = blink.instructionAddress;
-  pending = instruction?.address === address ? instruction : { address, mnemonic: '', byteCount: 0 };
-  bytes = blink.readGuestMemory(address, pending.byteCount || 1);
-  nextAddress = null;
-  changes = [];
-  writes = [];
-  message = '';
+  const next = instruction?.address === address ? instruction : { address, mnemonic: '', byteCount: 0 };
+  live = newTrace(next, blink.readGuestMemory(address, next.byteCount || 1));
   phase = 'fetch';
 }
 
 function execute() {
-  const before = registers.map(name => blink.m.readU64(name));
-  const dataStart = blink.dataAddress;
-  const beforeData = dataStart === null ? [] : blink.readGuestMemory(dataStart, 64);
+  if (!live) return;
+  const before = new Map(registers.map(name => [name, blink.m.readU64(name)]));
+  const operation = explainOperation(live.instruction.mnemonic);
+  const traced = operation.read || operation.write ? blink.traceNextInstruction() : null;
 
   blink.stepi();
   observedRender = get(manual_render);
 
-  nextAddress = blink.instructionAddress;
-  changes = registers.flatMap((name, index) => {
+  const observedRead = operation.read && traced?.read ? blink.lastDataAccess('read') : null;
+  const write = operation.write && traced?.write ? blink.lastDataAccess('write') : null;
+  // The read bytes come from live memory after the step. Skip reads that the same instruction overwrote.
+  const read = observedRead && write && observedRead.address === write.address ? null : observedRead;
+  const changes = registers.flatMap(name => {
+    const previous = before.get(name)!;
     const after = blink.m.readU64(name);
-    return before[index] === after ? [] : [{ name: name === 'flags' ? 'RFLAGS' : name.toUpperCase(), before: before[index], after }];
+    return previous === after ? [] : [{ name: name === 'flags' ? 'RFLAGS' : name.toUpperCase(), before: previous, after }];
   });
-  writes = dataStart === null ? [] : blink.readGuestMemory(dataStart, 64).flatMap((after, index) =>
-    beforeData[index] === after ? [] : [{ address: dataStart + BigInt(index), before: beforeData[index], after }],
-  );
-  if (blink.state === blink.states.PROGRAM_STOPPED) message = blink.stopReason?.details ?? 'Program stopped.';
-  if (blink.state === blink.states.PROGRAM_READLINE_PAUSE) message = 'Waiting for input in Terminal.';
+  let inputs = '';
+  let result = '';
+  if (operation.alu) {
+    const operands = live.instruction.mnemonic.trim().split(/\s+(.+)/, 2)[1]?.split(',').map(x => x.trim()) ?? [];
+    inputs = operands.map(operand => {
+      const registerValue = before.get(operand as typeof registers[number]);
+      if (registerValue !== undefined) return formatValue(registerValue);
+      if (operand.includes('[')) return write ? '' : memoryValue(read);
+      if (/^(?:-?\d+|0x[\da-f]+)$/i.test(operand)) return formatValue(BigInt(operand));
+      return '';
+    }).filter(Boolean).join(', ');
+    const destination = operands[0] as typeof registers[number];
+    if (!comparison.test(live.instruction.mnemonic.split(/\s/, 1)[0]) && before.has(destination)) {
+      result = formatValue(blink.m.readU64(destination));
+    }
+  }
+  const message = blink.state === blink.states.PROGRAM_STOPPED ? blink.stopReason?.details ?? 'Program stopped.'
+    : blink.state === blink.states.PROGRAM_READLINE_PAUSE ? 'Waiting for input in Terminal.' : '';
+  live = { ...live, nextAddress: blink.instructionAddress, changes, read, write, inputs, result, message };
+  last = live;
   phase = 'execute';
 }
 
-function stepPhase() {
+export function advance() {
   if (!canStep) return;
+  stopReplay();
   if (phase === 'ready' || phase === 'execute') fetch();
   else if (phase === 'fetch') phase = 'decode';
   else execute();
+  motion++;
 }
 
-function stepInstruction() {
-  if (!canStep) return;
-  if (phase === 'ready' || phase === 'execute') fetch();
-  execute();
+function stopReplay() {
+  clearTimeout(replayTimer);
+  replayPhase = null;
 }
+
+function replay() {
+  if (!last) return;
+  stopReplay();
+  const frames = ['fetch', 'decode', 'execute'] as const;
+  function show(index: number) {
+    if (index === frames.length) {
+      stopReplay();
+      return;
+    }
+    replayPhase = frames[index];
+    motion++;
+    replayTimer = setTimeout(() => show(index + 1), index === 2 ? 1500 : 1050);
+  }
+  show(0);
+}
+
+onDestroy(stopReplay);
 </script>
 
 <section aria-label="Execution cycle diagram" class="cycle">
-  <div class="cycle-actions">
-    <button type="button" class="button" on:click={stepPhase} disabled={!canStep}>Step phase</button>
-    <button type="button" class="button" on:click={stepInstruction} disabled={!canStep}>Step instruction</button>
+  <div class="cycle-heading">
+    <ol aria-label="Execution phases">
+      {#each steps as step}
+        <li aria-current={shownPhase === step ? 'step' : undefined} class:active={shownPhase === step}>{step}</li>
+      {/each}
+    </ol>
+    <button type="button" class="button" on:click={replay} disabled={!last || replayPhase !== null}>Replay last instruction</button>
   </div>
-  <ol aria-label="Execution phases">
-    {#each steps as step}
-      <li aria-current={phase === step ? 'step' : undefined} class:active={phase === step}>{step}</li>
-    {/each}
-  </ol>
-  <p class="summary">The highlighted paths are a teaching view. Execute steps the emulator once.</p>
-  <ExecutionDatapath {phase} address={pending ? hex(pending.address) : ''} {...operation} />
+  <p class="summary">Use <kbd>stepi</kbd> to advance one phase. Execute steps the emulator once.</p>
+  <ExecutionDatapath phase={shownPhase} address={shown ? hex(shown.instruction.address) : ''}
+    {...operation} {packets} {motion} />
   <ul class="bus-key" aria-label="Bus colors">
     <li class="address">Address</li>
     <li class="data">Data</li>
     <li class="control">Control</li>
   </ul>
-  {#if pending}
+  {#if shown}
     <div class="evidence" aria-live="polite">
-      <p>{phaseMessage}</p>
-      <div><strong>Bytes</strong> <code>{bytes.map(showByte).join(' ')}{pending.byteCount === 0 ? ' …' : ''}</code></div>
-      {#if phase !== 'fetch'}
-        <div><strong>Instruction</strong> <code>{pending.mnemonic || 'Disassembly unavailable'}</code></div>
+      {#if replayPhase}<strong>Replay</strong>{/if}
+      <div><strong>Bytes</strong> <code>{byteText}{shown.instruction.byteCount === 0 ? ' …' : ''}</code></div>
+      {#if shownPhase !== 'fetch'}
+        <div><strong>Instruction</strong> <code>{shown.instruction.mnemonic || 'Disassembly unavailable'}</code></div>
       {/if}
-      {#if phase === 'execute'}
-        {#if changes.length}
+      {#if shownPhase === 'execute'}
+        {#if shown.read}<div><strong>Read</strong> <code>[{hex(shown.read.address)}] → {memoryValue(shown.read)}</code></div>{/if}
+        {#if shown.inputs}<div><strong>ALU</strong> <code>{shown.inputs}{shown.result ? ' → ' + shown.result : ''}</code></div>{/if}
+        {#if shown.write}<div><strong>Write</strong> <code>{memoryValue(shown.write)} → [{hex(shown.write.address)}]</code></div>{/if}
+        {#if shown.changes.length}
           <ul aria-label="Register changes">
-            {#each changes as change}
+            {#each shown.changes as change}
               <li><code>{change.name} {hex(change.before)} → {hex(change.after)}</code></li>
             {/each}
           </ul>
         {/if}
-        {#if writes.length}
-          <ul aria-label="Changed data bytes">
-            {#each writes as byte}
-              <li><code>[{hex(byte.address)}] {showByte(byte.before)} → {showByte(byte.after)}</code></li>
-            {/each}
-          </ul>
-        {/if}
-        <div>{#if nextAddress !== null}<strong>Next RIP</strong> <code>{hex(nextAddress)}</code>. {/if}{message}</div>
+        <div>{#if shown.nextAddress !== undefined}<strong>Next RIP</strong> <code>{hex(shown.nextAddress)}</code>. {/if}{shown.message}</div>
       {/if}
     </div>
   {:else if !canStep}
@@ -165,7 +226,7 @@ function stepInstruction() {
 <style>
   .cycle { margin: .35rem 0; font-size: .8rem; line-height: 1.35; }
   .summary { font-size: .75rem; }
-  .cycle-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .cycle-heading { display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; justify-content: space-between; }
   p { margin: .45rem 0; }
   ol { display: flex; flex-wrap: wrap; gap: .3rem; list-style: none; padding: 0; margin: .55rem 0; }
   ol li { text-transform: capitalize; padding: .2rem .45rem; border: 1px solid currentColor; border-radius: .25rem; }

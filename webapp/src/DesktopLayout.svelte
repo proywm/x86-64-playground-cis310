@@ -1,5 +1,5 @@
 <script lang="ts">
-import { PaneGroup, Pane, PaneResizer } from "paneforge";
+import { PaneGroup, Pane, PaneResizer, type PaneGroupAPI } from "paneforge";
 import Hexdump from './components/Hexdump.svelte';
 import Editor from './components/Editor.svelte';
 import Registers from './components/Registers.svelte';
@@ -7,15 +7,33 @@ import Disassembler from './components/Disassembler.svelte';
 import Terminal from './components/Terminal.svelte';
 import Controls from './components/Controls.svelte';
 
+let disassembler: Disassembler;
+let paneGroup: PaneGroupAPI;
+let cycleOpen = false;
+let previousLayout: number[] | null = null;
+
+$: if (paneGroup) resizeForCycle(cycleOpen);
+
+function resizeForCycle(open: boolean) {
+  if (open && previousLayout === null) {
+    const layout = paneGroup.getLayout();
+    if (layout.length !== 4) return;
+    previousLayout = layout;
+    paneGroup.setLayout([20, 48, 14, 18]);
+  } else if (!open && previousLayout !== null) {
+    paneGroup.setLayout(previousLayout);
+    previousLayout = null;
+  }
+}
 </script>
 
 
-<PaneGroup direction="horizontal" class="pf__panegroup pf__panegroup--horizontal">
+<PaneGroup bind:paneGroup direction="horizontal" class="pf__panegroup pf__panegroup--horizontal">
 
 	<Pane defaultSize={25} class="pf__pane pf__pane--h100">
 		<div class="pane">
 
-          <Controls mobile={false} showEditor={true}/>
+          <Controls mobile={false} showEditor={true} {cycleOpen} onStep={() => disassembler.step()} />
           <div class="pane__content">
             <Editor />
           </div>
@@ -29,7 +47,7 @@ import Controls from './components/Controls.svelte';
             <p>Disassembly</p>
           </div>
           <div class="pane__content">
-            <Disassembler />
+            <Disassembler bind:this={disassembler} bind:showCycle={cycleOpen} />
           </div>
 		</div>
 	</Pane>

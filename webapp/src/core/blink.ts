@@ -299,6 +299,26 @@ export class Blink {
 		return result;
 	}
 
+	// Blink keeps the previous instruction's last access until it records a new
+	// one. These counters are debugger metadata, separate from guest registers.
+	traceNextInstruction(): { read: boolean; write: boolean } {
+		const read = this.m.getPtr("readsize");
+		const write = this.m.getPtr("writesize");
+		if (read) this.m.memView.setUint32(read, 0, true);
+		if (write) this.m.memView.setUint32(write, 0, true);
+		return { read: Boolean(read), write: Boolean(write) };
+	}
+
+	lastDataAccess(kind: "read" | "write") {
+		const sizePointer = this.m.getPtr(kind === "read" ? "readsize" : "writesize");
+		const addressPointer = this.m.getPtr(kind === "read" ? "readaddr" : "writeaddr");
+		if (!sizePointer || !addressPointer) return null;
+		const size = this.m.memView.getUint32(sizePointer, true);
+		if (!size) return null;
+		const address = this.m.memView.getBigUint64(addressPointer, true);
+		return { address, size, bytes: this.readGuestMemory(address, Math.min(size, 8)) };
+	}
+
 	toggleBreakpoint(address: bigint) {
 		if (this.runningToBreakpoint) return;
 		if (!this.breakpoints.delete(address)) this.breakpoints.add(address);

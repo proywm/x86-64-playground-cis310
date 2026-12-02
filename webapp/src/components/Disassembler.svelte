@@ -15,7 +15,13 @@ let disassebly_fail = false;
 let breakpointStatus = '';
 let breakpointCount = 0;
 let breakpointRunning = false;
-let showCycle = false;
+export let showCycle = false;
+let cycle;
+
+export function step() {
+  if (showCycle && cycle) cycle.advance();
+  else blink.stepi();
+}
 let instruction = null;
 
 function updateInstruction() {
@@ -196,7 +202,7 @@ onMount(async () => {
     updateInstruction();
   }}>
     <summary>Execution cycle</summary>
-    {#if showCycle}<ExecutionCycle {instruction} />{/if}
+    {#if showCycle}<ExecutionCycle {instruction} bind:this={cycle} />{/if}
   </details>
   <div class="breakpoint-bar">
     <span>Breakpoints: {breakpointCount}. Click a circle to toggle.</span>

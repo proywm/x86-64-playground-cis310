@@ -1,6 +1,8 @@
 <script>
 export let mobile;
 export let showEditor;
+export let cycleOpen = false;
+export let onStep = () => blink.stepi();
 
 import Logo from "./Logo.svelte";
 import ArrowBack from "./icons/ArrowBack.svelte";
@@ -115,7 +117,7 @@ function handle_back() {
         </button>
       </div>
 
-      <button class="button m-left-1" on:click={()=>blink.stepi()}
+      <button class="button m-left-1" on:click={onStep} title={cycleOpen ? "Advance one execution phase" : "Execute one instruction"}
         disabled={!canstep}
       > stepi </button>
       <button class="button m-left-1" on:click={()=>blink.continue()}

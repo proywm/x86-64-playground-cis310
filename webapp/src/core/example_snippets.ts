@@ -234,6 +234,33 @@ msg db "Hello, world!", 0xA
 msg_size equ $ - msg
 `;
 
+const array_sum_nasm = `bits 64
+global _start
+
+section .data
+values: dq 5, 3, 7
+count equ ($ - values) / 8
+total: dq 0
+
+section .text
+_start:
+    lea rsi, [rel values]   ; Base address
+    mov rcx, 0              ; Index
+    mov rax, 0              ; Running sum
+again:
+    cmp rcx, count
+    jae save
+    add rax, [rsi + rcx*8]
+    inc rcx
+    jmp again
+save:
+    mov [rel total], rax
+done:
+    mov eax, 60
+    mov edi, 0
+    syscall
+`;
+
 export interface Snippet {
 	id: string;
 	display_name: string;
@@ -243,6 +270,13 @@ export interface Snippet {
 }
 
 export const snippets: Record<string, Snippet> = {
+	array_sum_NASM: {
+		id: "array_sum_NASM",
+		display_name: "Array sum (NASM)",
+		description: "Add three 64-bit integers and store the running sum's final value in memory.",
+		mode: "NASM_trunk",
+		editorContent: array_sum_nasm,
+	},
 	syscall_GNU: {
 		id: "syscall_GNU",
 		display_name: "Syscall (GNU as)",
