@@ -1,5 +1,6 @@
 <script lang="ts">
 import { get } from 'svelte/store';
+import ExecutionDatapath from './ExecutionDatapath.svelte';
 import { blinkStore, manual_render } from '../core/store';
 
 type Instruction = { address: bigint; mnemonic: string; byteCount: number };
@@ -14,7 +15,23 @@ const registers = [
   'r8', 'r9', 'r10', 'r11', 'r12', 'r13', 'r14', 'r15', 'flags',
 ] as const;
 const steps = ['fetch', 'decode', 'execute'] as const;
-const arithmetic = /^(add|sub|inc|dec|adc|sbb|mul|imul|div|idiv|and|or|xor|neg|cmp|test|shl|shr|sar)\b/i;
+const arithmetic = /^(add|sub|inc|dec|adc|sbb|mul|imul|div|idiv|and|or|xor|neg|cmp|test|shl|shr|sar)$/i;
+const move = /^(mov|movsx|movsxd|movzx)$/i;
+const comparison = /^(cmp|test)$/i;
+
+function explainOperation(mnemonic: string) {
+  const [opcode, operandText = ''] = mnemonic.trim().split(/\s+(.+)/, 2);
+  const [destination = '', ...sources] = operandText.split(',');
+  const alu = arithmetic.test(opcode);
+  if (!alu && !move.test(opcode)) return { alu, read: false, write: false };
+  const memoryDestination = destination.includes('[');
+  return {
+    alu,
+    read: sources.some(source => source.includes('[')) || (alu && memoryDestination),
+    write: memoryDestination && !comparison.test(opcode),
+  };
+}
+
 const hex = (value: bigint) => '0x' + value.toString(16);
 const showByte = (byte: number | null) => byte === null ? '??' : byte.toString(16).padStart(2, '0');
 
@@ -27,9 +44,16 @@ let nextAddress: bigint | null = null;
 let changes: Change[] = [];
 let writes: { address: bigint; before: number | null; after: number | null }[] = [];
 let message = '';
-let executionUnit = 'Execute';
-
-$: executionUnit = pending && arithmetic.test(pending.mnemonic) ? 'ALU' : 'Execute';
+$: operation = explainOperation(pending?.mnemonic ?? '');
+$: phaseMessage = phase === 'fetch' ? 'RIP sends an address. Code memory returns instruction bytes.'
+  : phase === 'decode' ? 'The decoder interprets the instruction bytes.'
+  : phase === 'execute' ? (
+    operation.read && operation.write ? 'The modeled operation reads and writes data memory.'
+    : operation.read ? 'Data flows from memory to the CPU.'
+    : operation.write ? 'Data flows from the CPU to memory.'
+    : operation.alu ? 'The ALU operates on its inputs and updates registers or flags.'
+    : 'The emulator executed this instruction.'
+  ) : '';
 $: sync($manual_render, $blinkStore.state);
 
 function sync(render: number, state: string) {
@@ -101,54 +125,38 @@ function stepInstruction() {
       <li aria-current={phase === step ? 'step' : undefined} class:active={phase === step}>{step}</li>
     {/each}
   </ol>
-  <p class="summary">Fetch and Decode preview the next instruction. Execute advances the emulator by one instruction.</p>
+  <p class="summary">The highlighted paths are a teaching view. Execute steps the emulator once.</p>
+  <ExecutionDatapath {phase} address={pending ? hex(pending.address) : ''} {...operation} />
+  <ul class="bus-key" aria-label="Bus colors">
+    <li class="address">Address</li>
+    <li class="data">Data</li>
+    <li class="control">Control</li>
+  </ul>
   {#if pending}
-    <div class="flow" aria-label="Instruction and register data flow">
-      <div class="node" class:active={phase === 'fetch'}>
-        <strong>RIP</strong>
-        <code>{hex(pending.address)}</code>
-      </div>
-      <div class="arrow">↓ Instruction address</div>
-      <div class="node" class:active={phase === 'fetch'}>
-        <strong>Code memory</strong>
-        <code>{bytes.map(showByte).join(' ')}{pending.byteCount === 0 ? ' …' : ''}</code>
-      </div>
-      <div class="arrow">↓ Instruction bytes</div>
-      <div class="node" class:active={phase === 'decode'}>
-        <strong>Decoder</strong>
-        {#if phase === 'fetch'}
-          <span>Step to Decode to reveal the instruction.</span>
-        {:else}
-          <code>{pending.mnemonic || 'Disassembly unavailable at this address.'}</code>
+    <div class="evidence" aria-live="polite">
+      <p>{phaseMessage}</p>
+      <div><strong>Bytes</strong> <code>{bytes.map(showByte).join(' ')}{pending.byteCount === 0 ? ' …' : ''}</code></div>
+      {#if phase !== 'fetch'}
+        <div><strong>Instruction</strong> <code>{pending.mnemonic || 'Disassembly unavailable'}</code></div>
+      {/if}
+      {#if phase === 'execute'}
+        {#if changes.length}
+          <ul aria-label="Register changes">
+            {#each changes as change}
+              <li><code>{change.name} {hex(change.before)} → {hex(change.after)}</code></li>
+            {/each}
+          </ul>
         {/if}
-      </div>
-      <div class="arrow">↓ Decoded operation</div>
-      <div class="node" class:active={phase === 'execute'}>
-        <strong>{executionUnit === 'ALU' && phase !== 'fetch' ? 'ALU and observed changes' : 'Registers and data memory'}</strong>
-        {#if phase === 'execute'}
-          {#if changes.length}
-            <ul aria-label="Register changes">
-              {#each changes as change}
-                <li><code>{change.name} {hex(change.before)} → {hex(change.after)}</code></li>
-              {/each}
-            </ul>
-          {:else}
-            <span>No general-purpose register or flag changed.</span>
-          {/if}
-          {#if writes.length}
-            <ul aria-label="Changed data bytes">
-              {#each writes as byte}
-                <li><code>[{hex(byte.address)}] {showByte(byte.before)} → {showByte(byte.after)}</code></li>
-              {/each}
-            </ul>
-          {/if}
-          <small>Data changes shown for the first 64 bytes of the writable segment. Use Memory to inspect other addresses.</small>
-        {:else}
-          <span>Step to Execute to see what changes.</span>
+        {#if writes.length}
+          <ul aria-label="Changed data bytes">
+            {#each writes as byte}
+              <li><code>[{hex(byte.address)}] {showByte(byte.before)} → {showByte(byte.after)}</code></li>
+            {/each}
+          </ul>
         {/if}
-      </div>
+        <div>{#if nextAddress !== null}<strong>Next RIP</strong> <code>{hex(nextAddress)}</code>. {/if}{message}</div>
+      {/if}
     </div>
-    <p role="status">{#if nextAddress !== null}RIP after execution <code>{hex(nextAddress)}</code>. {/if}{message}</p>
   {:else if !canStep}
     <p role="status">Compile a program or pause execution to start stepping.</p>
   {/if}
@@ -161,11 +169,13 @@ function stepInstruction() {
   p { margin: .45rem 0; }
   ol { display: flex; flex-wrap: wrap; gap: .3rem; list-style: none; padding: 0; margin: .55rem 0; }
   ol li { text-transform: capitalize; padding: .2rem .45rem; border: 1px solid currentColor; border-radius: .25rem; }
-  .flow { display: grid; gap: .15rem; }
-  .node { border: 1px solid var(--theme-hex-section-border, currentColor); border-radius: .35rem; padding: .25rem .45rem; }
-  .node strong, .node > code, .node > span, .node > small { display: block; overflow-wrap: anywhere; }
+  .bus-key { display: flex; flex-wrap: wrap; gap: .65rem; list-style: none; padding: 0; }
+  .bus-key li::before { content: ''; display: inline-block; width: .75rem; height: .17rem; margin: 0 .2rem .17rem 0; background: var(--bus); }
+  .address { --bus: #d78a18; }
+  .data { --bus: #1598c3; }
+  .control { --bus: #ef607f; }
+  .evidence { border-top: 1px solid var(--theme-hex-section-border, currentColor); overflow-wrap: anywhere; }
   .active { box-shadow: inset .22rem 0 var(--theme-focus, #288fb0); background: var(--theme-hex-section-blue, #2580a22b); font-weight: 600; }
-  .arrow { padding-left: .5rem; }
   ul { margin: .25rem 0; padding-left: 1rem; }
   code { font-family: var(--code-font-family, monospace); }
 </style>

@@ -43,12 +43,14 @@ The website will be availabe at http://localhost:5173
 Open **Execution cycle** above the disassembly after compiling a program.
 **Step phase** previews the bytes at RIP in Fetch, reveals the decoded instruction
 in Decode, and runs one emulator instruction in Execute. **Step instruction**
-runs all three phases at once. The diagram shows actual register and flag changes
+runs all three phases at once. The diagram highlights address, data, and control paths and shows actual register and flag changes
 and compares the first 64 bytes of the writable data segment before and after the
 instruction. Use **Memory** to inspect other addresses.
 
 Fetch and Decode are teaching views built from the loaded program and
-disassembly. Execute uses Blink's normal single-instruction step.
+disassembly. Execute uses Blink's normal single-instruction step. Execute paths
+are schematic and based on the decoded instruction. The data paths cover
+common MOV and ALU instructions with explicit memory operands.
 
 ## Recommended IDE Setup
 
