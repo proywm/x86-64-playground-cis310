@@ -41,9 +41,10 @@ The website will be availabe at http://localhost:5173
 ### Execution cycle
 
 Open **Execution cycle** above the disassembly to expand the diagram. Each click on
-**stepi** advances one phase: Fetch shows the address and instruction bytes, Decode
-shows the decoded operation, and Execute advances Blink by one instruction.
-Closing the diagram returns **stepi** to single-instruction stepping.
+**stepi** plays all three phases for one instruction: Fetch shows the address
+and instruction bytes, Decode shows the decoded operation, and Execute advances
+Blink by one instruction. The diagram pauses briefly on Fetch and Decode so the
+bus transfers are visible. With the diagram closed, **stepi** executes immediately.
 
 The schematic highlights the address, data, and control paths and displays observed
 register changes and selected memory transfers for common MOV and ALU instructions.

@@ -7,8 +7,49 @@ import { blinkStore, manual_render } from '../core/store';
 type Instruction = { address: bigint; mnemonic: string; byteCount: number };
 type Phase = 'ready' | 'fetch' | 'decode' | 'execute';
 type Change = { name: string; before: bigint; after: bigint };
+type RegisterActivity = Change & { read: boolean; written: boolean };
+const readWriteOpcode = /^(add|sub|inc|dec|adc|sbb|and|or|xor|neg|shl|shr|sar)$/i;
+const legacyAliases = [
+  ['rax', 'eax', 'ax', 'al', 'ah'], ['rbx', 'ebx', 'bx', 'bl', 'bh'],
+  ['rcx', 'ecx', 'cx', 'cl', 'ch'], ['rdx', 'edx', 'dx', 'dl', 'dh'],
+  ['rsi', 'esi', 'si', 'sil'], ['rdi', 'edi', 'di', 'dil'],
+  ['rbp', 'ebp', 'bp', 'bpl'], ['rsp', 'esp', 'sp', 'spl'],
+] as const;
+
+function registerName(token: string) {
+  return legacyAliases.find(aliases => aliases.some(alias => alias === token))?.[0]
+    ?? /^(r(?:[89]|1[0-5]))[dwb]?$/.exec(token)?.[1];
+}
+
+function registerActivity(mnemonic: string, before: Map<string, bigint>): RegisterActivity[] {
+  const [opcode, text = ''] = mnemonic.trim().toLowerCase().split(/\s+(.+)/, 2);
+  const loadOrCopy = move.test(opcode) || opcode === 'lea';
+  const readWrite = readWriteOpcode.test(opcode);
+  const destinationWritten = loadOrCopy || readWrite;
+  const reads = new Set<string>();
+  const writes = new Set<string>();
+  if (destinationWritten || comparison.test(opcode)) {
+    for (const [index, operand] of text.split(',').entries()) {
+      const memory = operand.includes('[');
+      const tokens = memory ? operand.match(/\b[a-z][a-z0-9]*\b/g) ?? [] : [operand.trim()];
+      for (const token of tokens) {
+        const name = registerName(token);
+        if (!name) continue;
+        if (index === 0 && !memory && destinationWritten) writes.add(name);
+        if (index > 0 || memory || !loadOrCopy) reads.add(name);
+      }
+    }
+  }
+
+  return Array.from(before, ([name, value]) => {
+    const after = blink.m.readU64(name as typeof registers[number]);
+    return { name: name.toUpperCase(), before: value, after, read: reads.has(name), written: writes.has(name) || value !== after };
+  }).filter(effect => effect.name !== 'FLAGS' && (effect.read || effect.written))
+    .sort((a, b) => Number(b.written) - Number(a.written));
+}
 
 export let instruction: Instruction | null = null;
+export let stepping = false;
 
 const blink = blinkStore.getInstance();
 const registers = [
@@ -16,6 +57,7 @@ const registers = [
   'r8', 'r9', 'r10', 'r11', 'r12', 'r13', 'r14', 'r15', 'flags',
 ] as const;
 const steps = ['fetch', 'decode', 'execute'] as const;
+const phaseDuration = 1050;
 const arithmetic = /^(add|sub|inc|dec|adc|sbb|mul|imul|div|idiv|and|or|xor|neg|cmp|test|shl|shr|sar)$/i;
 const move = /^(mov|movsx|movsxd|movzx)$/i;
 const comparison = /^(cmp|test)$/i;
@@ -42,6 +84,7 @@ type Trace = {
   bytes: (number | null)[];
   nextAddress?: bigint;
   changes: Change[];
+  registerActivity: RegisterActivity[];
   read: Access | null;
   write: Access | null;
   inputs: string;
@@ -50,7 +93,7 @@ type Trace = {
 };
 
 const newTrace = (instruction: Instruction, bytes: (number | null)[]): Trace => ({
-  instruction, bytes, changes: [], read: null, write: null, inputs: '', result: '', message: '',
+  instruction, bytes, changes: [], registerActivity: [], read: null, write: null, inputs: '', result: '', message: '',
 });
 const formatValue = (value: bigint) => value.toString(10);
 function memoryValue(access: Access | null): string {
@@ -66,6 +109,7 @@ let canStep = false;
 let live: Trace | null = null;
 let last: Trace | null = null;
 let replayPhase: Phase | null = null;
+let stepTimer: ReturnType<typeof setTimeout> | undefined;
 let replayTimer: ReturnType<typeof setTimeout> | undefined;
 let motion = 0;
 
@@ -93,6 +137,7 @@ function sync(render: number, state: string) {
   canStep = state === blink.states.PROGRAM_RUNNING && !blink.runningToBreakpoint && !blink.nativeExecutionPending;
   if (render === observedRender) return;
   observedRender = render;
+  stopStep();
   stopReplay();
   phase = 'ready';
   live = null;
@@ -142,18 +187,33 @@ function execute() {
   }
   const message = blink.state === blink.states.PROGRAM_STOPPED ? blink.stopReason?.details ?? 'Program stopped.'
     : blink.state === blink.states.PROGRAM_READLINE_PAUSE ? 'Waiting for input in Terminal.' : '';
-  live = { ...live, nextAddress: blink.instructionAddress, changes, read, write, inputs, result, message };
+  live = { ...live, nextAddress: blink.instructionAddress, changes, registerActivity: registerActivity(live.instruction.mnemonic, before), read, write, inputs, result, message };
   last = live;
   phase = 'execute';
 }
 
-export function advance() {
-  if (!canStep) return;
+export function stepInstruction() {
+  if (!canStep || stepping) return;
   stopReplay();
-  if (phase === 'ready' || phase === 'execute') fetch();
-  else if (phase === 'fetch') phase = 'decode';
-  else execute();
+  stepping = true;
+  fetch();
   motion++;
+  stepTimer = setTimeout(() => {
+    phase = 'decode';
+    motion++;
+    stepTimer = setTimeout(() => {
+      if (canStep && live?.instruction.address === blink.instructionAddress) {
+        execute();
+        motion++;
+      }
+      stopStep();
+    }, phaseDuration);
+  }, phaseDuration);
+}
+
+function stopStep() {
+  clearTimeout(stepTimer);
+  stepping = false;
 }
 
 function stopReplay() {
@@ -162,7 +222,7 @@ function stopReplay() {
 }
 
 function replay() {
-  if (!last) return;
+  if (!last || stepping) return;
   stopReplay();
   const frames = ['fetch', 'decode', 'execute'] as const;
   function show(index: number) {
@@ -172,12 +232,15 @@ function replay() {
     }
     replayPhase = frames[index];
     motion++;
-    replayTimer = setTimeout(() => show(index + 1), index === 2 ? 1500 : 1050);
+    replayTimer = setTimeout(() => show(index + 1), index === 2 ? 1500 : phaseDuration);
   }
   show(0);
 }
 
-onDestroy(stopReplay);
+onDestroy(() => {
+  stopStep();
+  stopReplay();
+});
 </script>
 
 <section aria-label="Execution cycle diagram" class="cycle">
@@ -187,11 +250,11 @@ onDestroy(stopReplay);
         <li aria-current={shownPhase === step ? 'step' : undefined} class:active={shownPhase === step}>{step}</li>
       {/each}
     </ol>
-    <button type="button" class="button" on:click={replay} disabled={!last || replayPhase !== null}>Replay last instruction</button>
+    <button type="button" class="button" on:click={replay} disabled={!last || stepping || replayPhase !== null}>Replay last instruction</button>
   </div>
-  <p class="summary">Use <kbd>stepi</kbd> to advance one phase. Execute steps the emulator once.</p>
+  <p class="summary">Use <kbd>stepi</kbd> to play Fetch, Decode, and Execute for one instruction.</p>
   <ExecutionDatapath phase={shownPhase} address={shown ? hex(shown.instruction.address) : ''}
-    {...operation} {packets} {motion} />
+    {...operation} {packets} {motion} registerActivity={shown?.registerActivity ?? []} />
   <ul class="bus-key" aria-label="Bus colors">
     <li class="address">Address</li>
     <li class="data">Data</li>

@@ -16,11 +16,17 @@ let breakpointStatus = '';
 let breakpointCount = 0;
 let breakpointRunning = false;
 export let showCycle = false;
+export let cycleStepping = false;
 let cycle;
+let cycleSummary;
 
 export function step() {
-  if (showCycle && cycle) cycle.advance();
-  else blink.stepi();
+  if (showCycle && cycle) {
+    cycleSummary?.scrollIntoView({ block: 'nearest' });
+    cycle.stepInstruction();
+  } else {
+    blink.stepi();
+  }
 }
 let instruction = null;
 
@@ -201,8 +207,8 @@ onMount(async () => {
     showCycle = event.currentTarget.open;
     updateInstruction();
   }}>
-    <summary>Execution cycle</summary>
-    {#if showCycle}<ExecutionCycle {instruction} bind:this={cycle} />{/if}
+    <summary bind:this={cycleSummary}>Execution cycle</summary>
+    {#if showCycle}<ExecutionCycle {instruction} bind:this={cycle} bind:stepping={cycleStepping} />{/if}
   </details>
   <div class="breakpoint-bar">
     <span>Breakpoints: {breakpointCount}. Click a circle to toggle.</span>

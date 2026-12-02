@@ -6,10 +6,20 @@ export let write = false;
 export let alu = false;
 export let packets: Record<string, string>;
 export let motion: number;
+export let registerActivity: { name: string; before: bigint; after: bigint; read: boolean; written: boolean }[] = [];
+
+const formatRegister = (value: bigint) => '0x' + value.toString(16);
+function compactRegister(value: bigint, limit = 6) {
+  const formatted = formatRegister(value);
+  return formatted.length > limit ? formatted.slice(0, 4) + '…' + formatted.slice(-2) : formatted;
+}
 
 $: fetching = phase === 'fetch';
 $: decoding = phase === 'decode';
 $: executing = phase === 'execute';
+$: visibleRegisters = executing ? registerActivity : [];
+$: registerHeight = Math.max(45, 16 + visibleRegisters.length * 13);
+$: diagramExtension = registerHeight - 45;
 $: routes = [
   { id: 'fetch-address', bus: 'address', lit: fetching, path: 'M109 43 H247' },
   { id: 'fetch-bytes', bus: 'data', lit: fetching, path: 'M247 68 H214 V88 H109' },
@@ -21,7 +31,7 @@ $: routes = [
   { id: 'data-address', bus: 'address', lit: executing && (read || write), path: 'M180 157 V108 H284 V132' },
   { id: 'read', bus: 'data', lit: executing && read, path: 'M247 144 H223 V170 H200' },
   { id: 'write', bus: 'data', lit: executing && write, path: 'M200 185 H225 V157 H247' },
-  { id: 'memory-control', bus: 'control', lit: executing && (read || write), path: 'M18 148 H11 V205 H272 V167' },
+  { id: 'memory-control', bus: 'control', lit: executing && (read || write), path: `M18 148 H11 V${209 + diagramExtension} H272 V167` },
 ];
 
 function beginPacket(node: SVGGElement) {
@@ -36,16 +46,16 @@ function compact(value: string): string {
 }
 </script>
 
-<svg class="datapath" viewBox="0 0 330 218" role="img" aria-label="Teaching datapath with RIP, instruction bytes, decoder, register file, ALU, code memory, and data memory">
+<svg class="datapath" viewBox={`0 0 330 ${218 + diagramExtension}`} role="img" aria-label="Teaching datapath with RIP, Instruction Register, Instruction Decode, register file, ALU, Instruction Memory, and Data Memory">
   <defs>
     <marker id="cycle-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
       <path d="M0 0 L5 2.5 L0 5 Z" fill="context-stroke" />
     </marker>
   </defs>
 
-  <rect class="area" x="3" y="4" width="206" height="208" rx="12" />
+  <rect class="area" x="3" y="4" width="206" height={208 + diagramExtension} rx="12" />
   <text class="area-label" x="15" y="21">CPU</text>
-  <rect class="area" x="240" y="4" width="87" height="208" rx="12" />
+  <rect class="area" x="240" y="4" width="87" height={208 + diagramExtension} rx="12" />
   <text class="area-label" x="249" y="21">Memory</text>
 
   {#each routes as route (route.id)}
@@ -61,25 +71,44 @@ function compact(value: string): string {
   <g class="node" class:enabled={fetching || decoding}>
     <rect x="18" y="73" width="91" height="31" rx="5" />
     <text x="64" y="87">Instruction</text>
-    <text x="64" y="99">bytes</text>
+    <text x="64" y="99">Register</text>
   </g>
   <g class="node" class:enabled={decoding || executing}>
     <rect x="18" y="126" width="91" height="28" rx="5" />
-    <text x="64" y="144">Decoder</text>
+    <text x="64" y="138">Instruction</text>
+    <text x="64" y="149">Decode</text>
   </g>
   <g class="node" class:enabled={executing && alu}>
     <path d="M22 174 H106 L96 202 H32 Z" />
     <text x="64" y="193">ALU</text>
   </g>
   <g class="node" class:enabled={executing}>
-    <rect x="119" y="157" width="81" height="45" rx="5" />
-    <text x="159" y="177">Register</text>
-    <text x="159" y="190">file</text>
+    <rect x="116" y="157" width="84" height={registerHeight} rx="5" />
+    {#if visibleRegisters.length}
+      <text class="register-heading" x="158" y="166">Register file</text>
+      {#key motion}
+        {#each visibleRegisters as effect, index (effect.name)}
+          {@const y = 169 + index * 13}
+          {@const changed = effect.before !== effect.after}
+          <g class="register-row" class:written={effect.written} data-register={effect.name}>
+            <title>{effect.name} {effect.read && effect.written ? 'read and written' : effect.written ? 'written' : 'read'}. {formatRegister(effect.before)}{changed ? ' → ' + formatRegister(effect.after) : ''}</title>
+            <rect x="120" {y} width="76" height="12" rx="2.5" />
+            <text class="register-name" x="123" y={y + 8.5}>{effect.name}</text>
+            <text class="register-value" x="193" y={y + 8.5}>
+              {#if changed}<tspan>{compactRegister(effect.before)} → </tspan>{/if}<tspan class:changed>{compactRegister(effect.after, changed ? 6 : 10)}</tspan>
+            </text>
+          </g>
+        {/each}
+      {/key}
+    {:else}
+      <text x="158" y="177">Register</text>
+      <text x="158" y="190">file</text>
+    {/if}
   </g>
   <g class="node" class:enabled={fetching}>
     <rect x="247" y="32" width="73" height="47" rx="5" />
-    <text x="283" y="51">Code</text>
-    <text x="283" y="64">memory</text>
+    <text x="283" y="51">Instruction</text>
+    <text x="283" y="64">Memory</text>
   </g>
   <g class="node" class:enabled={executing && (read || write)}>
     <rect x="247" y="132" width="73" height="35" rx="5" />
@@ -108,6 +137,7 @@ function compact(value: string): string {
     display: block;
     width: 100%;
     max-width: 44rem;
+    max-height: max(240px, calc(100dvh - 120px));
     margin: .3rem auto;
     color: var(--code-font-color, currentColor);
   }
@@ -122,6 +152,16 @@ function compact(value: string): string {
   .node.enabled rect, .node.enabled path { stroke-opacity: 1; }
   .node text { fill: currentColor; }
   .value { font-size: 10px; font-family: var(--code-font-family, monospace); }
+  .register-heading { font-size: 8px; }
+  .register-row { --effect-color: #1598c3; }
+  .register-row.written { --effect-color: #e2a940; }
+  .node .register-row rect { fill: color-mix(in srgb, var(--effect-color) 20%, var(--theme-hex-bg, Canvas)); stroke: var(--effect-color); stroke-opacity: 1; stroke-width: .65; }
+  .register-name, .register-value { font: 700 7.2px var(--code-font-family, monospace); }
+  .register-name { text-anchor: start; }
+  .register-value { text-anchor: end; white-space: pre; }
+  .changed { animation: reveal-value .3s .47s both; }
+  @keyframes reveal-value { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .changed { animation: none; } }
   .route { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: .22; stroke-linejoin: round; }
   .route.lit { stroke-width: 2.6; opacity: 1; }
   .address { --bus-color: #d78a18; }

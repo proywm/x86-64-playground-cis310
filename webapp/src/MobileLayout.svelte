@@ -27,6 +27,7 @@ function initTabARIA(node){
 let showEditor = true;
 let disassembler: Disassembler;
 let cycleOpen = false;
+let cycleStepping = false;
 $: showEditor = (
   $state == blink.states.READY ||
   $state == blink.states.NOT_READY ||
@@ -38,14 +39,14 @@ $: showEditor = (
 
 <div class="pane">
   <div class="controls">
-    <Controls mobile={true} {showEditor} {cycleOpen} onStep={() => disassembler?.step()} />
+    <Controls mobile={true} {showEditor} {cycleOpen} {cycleStepping} onStep={() => disassembler?.step()} />
   </div>
   <div class="tabs">
   {#if showEditor}
       <Editor/>
   {:else}
     <div id="tabpanel-1" role="tabpanel" tabindex="0" aria-labelledby="tab-1">
-      <Disassembler bind:this={disassembler} bind:showCycle={cycleOpen} />
+      <Disassembler bind:this={disassembler} bind:showCycle={cycleOpen} bind:cycleStepping />
     </div>
     <div id="tabpanel-2" role="tabpanel" tabindex="0" aria-labelledby="tab-2" class="is-hidden">
       <Terminal/>

@@ -10,6 +10,7 @@ import Controls from './components/Controls.svelte';
 let disassembler: Disassembler;
 let paneGroup: PaneGroupAPI;
 let cycleOpen = false;
+let cycleStepping = false;
 let previousLayout: number[] | null = null;
 
 $: if (paneGroup) resizeForCycle(cycleOpen);
@@ -33,7 +34,7 @@ function resizeForCycle(open: boolean) {
 	<Pane defaultSize={25} class="pf__pane pf__pane--h100">
 		<div class="pane">
 
-          <Controls mobile={false} showEditor={true} {cycleOpen} onStep={() => disassembler.step()} />
+          <Controls mobile={false} showEditor={true} {cycleOpen} {cycleStepping} onStep={() => disassembler.step()} />
           <div class="pane__content">
             <Editor />
           </div>
@@ -47,7 +48,7 @@ function resizeForCycle(open: boolean) {
             <p>Disassembly</p>
           </div>
           <div class="pane__content">
-            <Disassembler bind:this={disassembler} bind:showCycle={cycleOpen} />
+            <Disassembler bind:this={disassembler} bind:showCycle={cycleOpen} bind:cycleStepping />
           </div>
 		</div>
 	</Pane>

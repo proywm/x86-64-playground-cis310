@@ -2,6 +2,7 @@
 export let mobile;
 export let showEditor;
 export let cycleOpen = false;
+export let cycleStepping = false;
 export let onStep = () => blink.stepi();
 
 import Logo from "./Logo.svelte";
@@ -9,6 +10,7 @@ import ArrowBack from "./icons/ArrowBack.svelte";
 import ControlsFileMenu from "./ControlsFileMenu.svelte";
 import { blinkStore, state } from "../core/store";
 import ControlsCompilebt from "./ControlsCompilebt.svelte";
+import Walkthrough from "./Walkthrough.svelte";
 
 let blink = blinkStore.getInstance();
 
@@ -60,6 +62,7 @@ function handle_back() {
     <a href="https://x64.halb.it" target="_blank">About</a>
     <a href="https://github.com/robalb/x86-64-playground" target="_blank">Github</a>
   </nav>
+  <Walkthrough />
 </header>
 
 <!--
@@ -117,11 +120,11 @@ function handle_back() {
         </button>
       </div>
 
-      <button class="button m-left-1" on:click={onStep} title={cycleOpen ? "Advance one execution phase" : "Execute one instruction"}
-        disabled={!canstep}
+      <button class="button m-left-1" on:click={onStep} title={cycleOpen ? "Play Fetch, Decode, and Execute for one instruction" : "Execute one instruction"}
+        disabled={!canstep || cycleStepping}
       > stepi </button>
       <button class="button m-left-1" on:click={()=>blink.continue()}
-        disabled={!canstep}
+        disabled={!canstep || cycleStepping}
       > continue </button>
 
     </section>
@@ -153,8 +156,10 @@ function handle_back() {
   /* -------------------- */
   header{
     padding: .5rem;
-    padding-left: 1rem;
+    padding-left: .65rem;
     display: flex;
+    gap: .2rem .5rem;
+    flex-wrap: wrap;
     align-items:center;
     justify-content:space-between;
     background-color: var(--theme-panel-controls-bg);
@@ -165,13 +170,15 @@ function handle_back() {
   }
   header nav{
     color: white;
-    margin: 0 .5rem;
+    margin: 0;
+    display: flex;
     flex-shrink:0;
+    font-size: .82rem;
   }
   header nav a {
     color: var(--color-gray-100);
     text-decoration: none;
-    padding: .5rem;
+    padding: .3rem .35rem;
     border-radius: 8px;
   }
   header nav a:hover{
