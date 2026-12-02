@@ -30,6 +30,14 @@ Then run the project in development mode:
 
 The website will be availabe at http://localhost:5173
 
+## Classroom debugger
+
+- **Stack** starts at the current RSP. **Code** starts at the current RIP.
+- **Data** starts at the first writable ELF load segment. For typical NASM exercises this contains globals from `section .data`. The bytes reflect changes made by the running program.
+- Use the hexadecimal address field to inspect a specific address, and the arrows to move by a page of displayed bytes. Reselect a memory region to follow its default address again. Unmapped bytes appear as `??`.
+- Click the circle beside an instruction in **Disassembly** to set or remove a breakpoint. **continue** stops before that instruction executes. Use **stepi** to execute it or **continue** to resume. Assembling or loading a new program clears breakpoints.
+- With breakpoints set, the debugger runs in short batches and yields to the browser. It pauses after 100,000 instructions if no breakpoint is reached. Continue again to run farther.
+
 ## Recommended IDE Setup
 
 [VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).

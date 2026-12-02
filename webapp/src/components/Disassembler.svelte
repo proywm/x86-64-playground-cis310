@@ -11,6 +11,23 @@ $: program_stopped = $blinkStore.state === blink.states.PROGRAM_STOPPED;
 let elem;
 let first_line = "";
 let disassebly_fail = false;
+let breakpointStatus = '';
+let breakpointCount = 0;
+let breakpointRunning = false;
+
+function updateBreakpointButtons() {
+  breakpointStatus = blink.breakpointStatus;
+  breakpointCount = blink.breakpoints.size;
+  breakpointRunning = blink.runningToBreakpoint;
+  if (!elem) return;
+  for (const button of elem.querySelectorAll('button[data-address]')) {
+    const address = BigInt('0x' + button.dataset.address);
+    const active = blink.breakpoints.has(address);
+    button.textContent = active ? '●' : '○';
+    button.setAttribute('aria-pressed', String(active));
+    button.disabled = breakpointRunning;
+  }
+}
 
 function getFirstLine(mem, startPtr, line_len) {
 	let str = "";
@@ -56,10 +73,12 @@ function updateDis() {
 	if (
 		!(
 			blink.state === blink.states.PROGRAM_RUNNING ||
+			blink.state === blink.states.PROGRAM_READLINE_PAUSE ||
 			blink.state === blink.states.PROGRAM_STOPPED
 		)
 	) {
 		first_line = "";
+		elem.replaceChildren();
 		return;
 	}
 
@@ -117,6 +136,17 @@ function updateDis() {
 			str += "</tr>";
 		}
 		elem.innerHTML = str;
+    for (const cell of elem.querySelectorAll('tr:has(td.hex) td.addr')) {
+      const address = cell.textContent.trim();
+      if (!/^[0-9a-f]{1,16}$/i.test(address)) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'breakpoint';
+      button.dataset.address = address;
+      button.setAttribute('aria-label', 'Breakpoint at 0x' + address);
+      button.addEventListener('click', () => blink.toggleBreakpoint(BigInt('0x' + address)));
+      cell.prepend(button, ' ');
+    }
 		scrollRip(elem, current_line);
 	}
 }
@@ -126,14 +156,25 @@ function updateDis() {
 //rendering shenaningans.
 //this is faster because this specific component is
 //manually updating the DOM, bypassing the optimized svelte renderer
-$: $manual_render && updateDis();
+$: if ($manual_render) {
+  updateDis();
+  updateBreakpointButtons();
+}
 
 onMount(async () => {
 	updateDis();
+  updateBreakpointButtons();
 });
 </script>
 
 <div class="disass" class:fail={disassebly_fail} class:exit={program_stopped}>
+  <div class="breakpoint-bar">
+    <span>Breakpoints: {breakpointCount}. Click a circle to toggle.</span>
+    <span role="status">{breakpointStatus}</span>
+    {#if breakpointRunning}
+      <button class="button" on:click={() => blink.pauseBreakpointRun()}>Pause</button>
+    {/if}
+  </div>
   {#if disassebly_fail}
     <div class="box">
       <p>Disassembly failed</p>
@@ -156,6 +197,15 @@ onMount(async () => {
 </div>
 
 <style>
+  .breakpoint-bar { display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem .5rem; }
+  .disass :global(button.breakpoint) {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .disass :global(button.breakpoint[aria-pressed="true"]) { color: #ff775c; }
   .fail{
     background: repeating-linear-gradient(
       -45deg,

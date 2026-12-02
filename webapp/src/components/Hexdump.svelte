@@ -1,5 +1,6 @@
 <script>
 import {blinkStore, manual_render} from '../core/store'
+import {parseGuestAddress} from '../core/guestMemory'
 
 //TODO: a11y arrow keys https://svelte.dev/repl/328a064fd64843f68418e04d2db09f35?version=3.18.1
 export let centered = false;
@@ -11,25 +12,52 @@ export let showAscii = true;
 let blink = blinkStore.getInstance()
 
 
-let byte_count = 512
+const byteCount = 512;
+let region = 'stack';
 let startAddress = 0n;
-let data = Array(byte_count).fill(0)
-//rerender hexdata on machine step
-$: $manual_render && updateAll();
+let data = [];
+let message = '';
+let addressInput = '';
+let manualAddress = null;
+
+$: updateAll($manual_render, $blinkStore.state, region, manualAddress);
 
 let hoveredIndex = -1;
 
-  function updateAll(){
-    if(!blink.m || !(blink.state == blink.states.PROGRAM_RUNNING || blink.state == blink.states.PROGRAM_STOPPED)){
-      return
+  function updateAll(render, state, selected, override){
+    if (!blink.m || (state !== blink.states.PROGRAM_RUNNING &&
+        state !== blink.states.PROGRAM_READLINE_PAUSE &&
+        (state !== blink.states.PROGRAM_STOPPED || blink.stopReason?.loadFail))) {
+      data = [];
+      message = 'Compile or load a program to inspect memory.';
+      manualAddress = null;
+      return;
     }
-    startAddress = blink.m.readU64("rsp");
-    for(let i=0; i< byte_count; i++){
-      //todo: check ranges
-      let ptr = blink.m.getPtr("stackmem");
-      data[i] = blink.m.memView.getUint8(ptr + i);
+    const address = override ?? (selected === 'stack' ? blink.m.readU64('rsp') :
+      selected === 'code' ? blink.instructionAddress : blink.dataAddress);
+    if (address === null) {
+      data = [];
+      message = 'No writable data segment was found automatically. Enter a data address below.';
+      return;
     }
-    data = data;
+    startAddress = address;
+    data = blink.readGuestMemory(address, byteCount);
+    message = data.every(byte => byte === null) ? 'This address range is unmapped.' : '';
+  }
+
+  function goToAddress() {
+    const parsed = parseGuestAddress(addressInput);
+    if (parsed === null) {
+      message = 'Enter a hexadecimal address, such as 0x402000.';
+      return;
+    }
+    manualAddress = parsed;
+  }
+
+  function selectRegion(next) {
+    region = next;
+    manualAddress = null;
+    addressInput = '';
   }
 
 
@@ -80,6 +108,20 @@ let hoveredIndex = -1;
 </script>
 
 <div>
+  <div class="memory-controls" role="group" aria-label="Memory region">
+    <button class="button" aria-pressed={region === 'stack'} on:click={() => selectRegion('stack')}>Stack</button>
+    <button class="button" aria-pressed={region === 'data'} on:click={() => selectRegion('data')}>Data</button>
+    <button class="button" aria-pressed={region === 'code'} on:click={() => selectRegion('code')}>Code</button>
+  </div>
+  <form class="memory-controls" on:submit|preventDefault={goToAddress}>
+    <input aria-label="Hexadecimal memory address" placeholder="0x402000" bind:value={addressInput} spellcheck="false" />
+    <button class="button" type="submit">Go</button>
+    <button class="button" type="button" disabled={!data.length} aria-label="Previous memory bytes"
+      on:click={() => manualAddress = startAddress >= BigInt(byteCount) ? startAddress - BigInt(byteCount) : 0n}>‹</button>
+    <button class="button" type="button" disabled={!data.length || startAddress > 0xffffffffffffffffn - BigInt(byteCount)}
+      aria-label="Next memory bytes" on:click={() => manualAddress = startAddress + BigInt(byteCount)}>›</button>
+  </form>
+  {#if message}<p class="memory-message" role="status">{message}</p>{/if}
   <div
     class="hexdump"
     class:hexdump--center={centered}
@@ -103,7 +145,7 @@ let hoveredIndex = -1;
           data-color={color(i)}
           data-rounded={rounded(i)}
           class:highlight={i == hoveredIndex}
-          >{("0" + d.toString(16)).slice(-2)}</span
+          >{d === null ? '??' : d.toString(16).padStart(2, '0')}</span
         >
       {/each}
       {/key}
@@ -131,6 +173,10 @@ let hoveredIndex = -1;
 
 
 <style>
+  .memory-controls { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem .5rem; }
+  .memory-controls input { min-width: 6rem; flex: 1; font-family: var(--code-font-family); }
+  .memory-controls [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -2px; }
+  .memory-message { padding: 0 .5rem; }
   .hexdump {
     --columns-padding: 0.5rem;
     --hex-spacing: 0.4rem;

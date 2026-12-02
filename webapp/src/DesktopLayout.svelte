@@ -64,7 +64,7 @@ import Controls from './components/Controls.svelte';
 	<Pane defaultSize={30} class="pf__pane pf__pane--h100">
 		<div class="pane">
           <div class="pane__bar">
-            <p>Stack memory</p>
+            <p>Memory</p>
           </div>
           <div class="pane__content">
             <Hexdump />

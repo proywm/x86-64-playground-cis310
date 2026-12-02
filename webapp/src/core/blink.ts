@@ -1,3 +1,4 @@
+import { writableSegmentAddress } from "./guestMemory";
 import blinkenlib from "../assets/blinkenlib.js";
 import {
 	type AssemblerMode,
@@ -266,6 +267,99 @@ export class Blink {
 	state: (typeof this.states)[keyof typeof this.states] = this.states.NOT_READY;
 	stopReason: null | { loadFail: boolean; exitCode: number; details: string };
 
+	readonly breakpoints = new Set<bigint>();
+	breakpointStatus = "";
+	runningToBreakpoint = false;
+	dataAddress: bigint | null = null;
+	#debugGeneration = 0;
+	#debugSteps = 0;
+
+	get instructionAddress(): bigint {
+		return BigInt.asUintN(64, this.m.readU64("rip") + this.m.readU64("cs__base"));
+	}
+
+	// Translate each guest page separately. The i64 export takes low and high words.
+	readGuestMemory(address: bigint, length: number): (number | null)[] {
+		const result: (number | null)[] = Array(length).fill(null);
+		for (let i = 0; i < length;) {
+			const current = address + BigInt(i);
+			if (current < 0n || current > 0xffffffffffffffffn) break;
+			const count = Math.min(length - i, 4096 - Number(current & 4095n));
+			const pointer = this.Module._blinkenlib_spy_address(
+				Number(current & 0xffffffffn), Number(current >> 32n),
+			) >>> 0;
+			const memory = this.memory.buffer;
+			if (pointer && pointer + count <= memory.byteLength) {
+				const page = new Uint8Array(memory, pointer, count);
+				for (let j = 0; j < count; j++) result[i + j] = page[j];
+			}
+			i += count;
+		}
+		return result;
+	}
+
+	toggleBreakpoint(address: bigint) {
+		if (this.runningToBreakpoint) return;
+		if (!this.breakpoints.delete(address)) this.breakpoints.add(address);
+		this.breakpointStatus = "";
+		this.#refreshDebugger();
+	}
+
+	#refreshDebugger() {
+		this.#signalHandler(signals.SIGTRAP, sigtrap_codes.BLINK_STEP);
+	}
+
+	#resetDebugger() {
+		this.#debugGeneration++;
+		this.runningToBreakpoint = false;
+		this.breakpoints.clear();
+		this.breakpointStatus = "";
+		this.dataAddress = null;
+	}
+
+	#finishBreakpointRun(message: string) {
+		this.#debugGeneration++;
+		this.runningToBreakpoint = false;
+		this.breakpointStatus = message;
+		this.#refreshDebugger();
+	}
+
+	pauseBreakpointRun() {
+		if (this.runningToBreakpoint) this.#finishBreakpointRun("Paused.");
+	}
+
+	#runToBreakpoint(skipCurrent: boolean) {
+		this.runningToBreakpoint = true;
+		this.breakpointStatus = "Running to a breakpoint…";
+		this.#debugSteps = 0;
+		const generation = ++this.#debugGeneration;
+		this.#refreshDebugger();
+		this.#queueBreakpointSlice(generation, skipCurrent);
+	}
+
+	#queueBreakpointSlice(generation: number, skipCurrent: boolean) {
+		requestAnimationFrame(() => {
+			if (generation !== this.#debugGeneration || this.state !== this.states.PROGRAM_RUNNING) return;
+			const deadline = performance.now() + 8;
+			do {
+				const address = this.instructionAddress;
+				if (!skipCurrent && this.breakpoints.has(address)) {
+					this.#finishBreakpointRun(`Breakpoint at 0x${address.toString(16)}.`);
+					return;
+				}
+				skipCurrent = false;
+				if (this.#debugSteps++ >= 100000) {
+					this.#finishBreakpointRun("Paused after 100,000 instructions. Continue to run farther.");
+					return;
+				}
+				this.Module._blinkenlib_stepi();
+				if (generation !== this.#debugGeneration || this.state !== this.states.PROGRAM_RUNNING) return;
+			} while (performance.now() < deadline);
+			this.#refreshDebugger();
+			this.#queueBreakpointSlice(generation, false);
+		});
+	}
+
 	//program emulation arguments
 	max_argc_len = 200;
 	max_argv_len = 200;
@@ -456,6 +550,7 @@ export class Blink {
 	#extern_c__signal_callback(sig: number, code: number) {
         // signals != SIGTRAP ---> program exit
         if (sig !== signals.SIGTRAP){
+			if (this.runningToBreakpoint) this.#finishBreakpointRun("");
 			const exitCode = 128 + sig;
 			let details = `Program terminated with Exit(${exitCode}) Due to signal ${sig}`;
 			if (Object.prototype.hasOwnProperty.call(signals_info, sig)) {
@@ -490,8 +585,8 @@ export class Blink {
             this.#setState(this.states.PROGRAM_READLINE_PAUSE);
             this.#signalHandler(sig, code);
         } 
-        // an actual SIGTRAP
-        else {
+        else if (!this.runningToBreakpoint || code !== sigtrap_codes.BLINK_STEP) {
+            if (this.runningToBreakpoint) this.#finishBreakpointRun("Stopped on a guest trap.");
             this.#signalHandler(sig, code);
         }
     }
@@ -513,6 +608,7 @@ export class Blink {
 			return;
 		}
 
+		if (this.runningToBreakpoint) this.#finishBreakpointRun("");
 		this.stopReason = {
 			loadFail: false,
 			exitCode: code,
@@ -572,6 +668,7 @@ export class Blink {
 	 * a new set of compilers will be downloaded.
 	 */
 	async setMode(mode: AssemblerMode) {
+		this.#resetDebugger();
 		this.mode = mode;
 		this.#setState(this.states.NOT_READY);
 		this.assembler_logs = "";
@@ -615,6 +712,7 @@ export class Blink {
 		if (this.state === this.states.NOT_READY) {
 			return false;
 		}
+		this.#resetDebugger();
 		const data = new Uint8Array(elfArrayBytes);
 		const FS = this.Module.FS;
 		const stream = FS.open("/program", "w+");
@@ -640,6 +738,7 @@ export class Blink {
 		}
 		this.assembler_logs = "";
 		this.assembler_errors = [];
+		this.#resetDebugger();
 		this.#setState(this.states.ASSEMBLING);
 		const FS = this.Module.FS;
 		FS.writeFile("/assembly.s", asmString);
@@ -713,6 +812,11 @@ export class Blink {
 	 * a breakpoint or end.
 	 */
 	run() {
+		if (this.breakpoints.size) {
+			this.starti();
+			if (this.state === this.states.PROGRAM_RUNNING) this.#runToBreakpoint(false);
+			return;
+		}
 		try {
 			this.#setState(this.states.PROGRAM_RUNNING);
 			this.#setEmulationArgs("/program", this.default_argc, this.default_argv);
@@ -745,6 +849,12 @@ export class Blink {
 		try {
 			this.#setEmulationArgs("/program", this.default_argc, this.default_argv);
 			this.Module._blinkenlib_starti();
+			this.stopReason = null;
+			this.breakpointStatus = "";
+			this.dataAddress = writableSegmentAddress(
+				this.Module.FS.readFile("/program"),
+				this.instructionAddress,
+			);
 			this.#setState(this.states.PROGRAM_RUNNING);
 		} catch (e) {
 			this.stopReason = { loadFail: true, exitCode: 0, details: "invalid ELF" };
@@ -763,17 +873,23 @@ export class Blink {
         this.stdin_bytes = Array.from(new TextEncoder().encode(line)).reverse();
         this.#setState(this.states.PROGRAM_RUNNING);
 		this.Module._blinkenlib_faketty_resume();
+		if (this.runningToBreakpoint) this.#queueBreakpointSlice(this.#debugGeneration, false);
     }
 
 	stepi() {
+		if (this.runningToBreakpoint) return;
+		this.breakpointStatus = "";
 		this.Module._blinkenlib_stepi();
 	}
 
 	continue() {
-		this.Module._blinkenlib_continue();
+		if (this.runningToBreakpoint) return;
+		if (this.breakpoints.size) this.#runToBreakpoint(true);
+		else this.Module._blinkenlib_continue();
 	}
 
 	setready() {
+		this.#resetDebugger();
 		this.#setState(this.states.READY);
 	}
 
