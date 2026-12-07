@@ -253,7 +253,7 @@ onMount(async () => {
 <style>
   .cycle-view { padding: .4rem .5rem; }
   /* With the execution cycle open: diagram on the left, instruction list on the right, each scrolling on its own. */
-  .split { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); height: 100%; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); height: 100%; }
   .split > .cycle-view, .split > .col-list { overflow: auto; min-height: 0; }
   .split > .col-list { border-left: 1px solid var(--theme-panel-border); }
   .split :global(td.hex) { display: none; }

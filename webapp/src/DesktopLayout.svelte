@@ -18,9 +18,9 @@ $: if (paneGroup) resizeForCycle(cycleOpen);
 function resizeForCycle(open: boolean) {
   if (open && previousLayout === null) {
     const layout = paneGroup.getLayout();
-    if (layout.length !== 4) return;
+    if (layout.length !== 3) return;
     previousLayout = layout;
-    paneGroup.setLayout([15, 57, 13, 15]);
+    paneGroup.setLayout([22, 52, 26]);
   } else if (!open && previousLayout !== null) {
     paneGroup.setLayout(previousLayout);
     previousLayout = null;
@@ -31,7 +31,9 @@ function resizeForCycle(open: boolean) {
 
 <PaneGroup bind:paneGroup direction="horizontal" class="pf__panegroup pf__panegroup--horizontal">
 
-	<Pane defaultSize={25} class="pf__pane pf__pane--h100">
+	<Pane defaultSize={28} class="pf__pane pf__pane--h100">
+		<PaneGroup direction="vertical" class="pf__panegroup pf__panegroup--vertical">
+			<Pane defaultSize={72} class="pf__pane">
 		<div class="pane">
 
           <Controls mobile={false} showEditor={true} {cycleOpen} {cycleStepping} onStep={() => disassembler.step()} />
@@ -39,10 +41,23 @@ function resizeForCycle(open: boolean) {
             <Editor />
           </div>
 		</div>
+			</Pane>
+			<PaneResizer class="pf__resizer pf__resizer--horizontal" />
+			<Pane defaultSize={28} class="pf__pane">
+        <div class="pane">
+          <div class="pane__bar">
+            <p>Terminal</p>
+          </div>
+          <div class="pane__content">
+            <Terminal/>
+          </div>
+        </div>
+			</Pane>
+		</PaneGroup>
 	</Pane>
 
 	<PaneResizer class="pf__resizer pf__resizer--vertical" />
-	<Pane defaultSize={25} class="pf__pane pf__pane--h100">
+	<Pane defaultSize={37} class="pf__pane pf__pane--h100">
 		<div class="pane">
           <div class="pane__bar">
             <p>Disassembly</p>
@@ -54,7 +69,7 @@ function resizeForCycle(open: boolean) {
 	</Pane>
 
 	<PaneResizer class="pf__resizer pf__resizer--vertical" />
-	<Pane defaultSize={20} class="pf__pane pf__pane--h100">
+	<Pane defaultSize={35} class="pf__pane pf__pane--h100">
 		<PaneGroup direction="vertical" class="pf__panegroup pf__panegroup--vertical">
 			<Pane defaultSize={50} class="pf__pane">
         <div class="pane">
@@ -70,25 +85,14 @@ function resizeForCycle(open: boolean) {
 			<Pane defaultSize={50} class="pf__pane">
         <div class="pane">
           <div class="pane__bar">
-            <p>Terminal</p>
-          </div>
-          <div class="pane__content">
-            <Terminal/>
-          </div>
-        </div>
-			</Pane>
-		</PaneGroup>
-	</Pane>
-  <PaneResizer class="pf__resizer pf__resizer--vertical" />
-	<Pane defaultSize={30} class="pf__pane pf__pane--h100">
-		<div class="pane">
-          <div class="pane__bar">
             <p>Memory</p>
           </div>
           <div class="pane__content">
             <Hexdump />
           </div>
-		</div>
+        </div>
+			</Pane>
+		</PaneGroup>
 	</Pane>
 </PaneGroup>
 
