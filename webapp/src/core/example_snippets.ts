@@ -234,6 +234,46 @@ msg db "Hello, world!", 0xA
 msg_size equ $ - msg
 `;
 
+const linear_search_nasm = `bits 64
+global _start
+
+section .data
+values: dq 12, 7, 31, 4, 25, 9
+count equ ($ - values) / 8
+target: dq 25
+result: dq -1               ; Index of target, or -1 if absent
+
+section .text
+_start:
+    lea rsi, [rel values]   ; Base address of the array
+    mov rdx, count          ; Number of elements
+    mov rdi, [rel target]   ; Value to find
+    call linear_search      ; Index comes back in rax
+    mov [rel result], rax
+done:
+    mov eax, 60
+    mov edi, 0
+    syscall
+
+; linear_search: rsi = array, rdx = count, rdi = target
+; returns rax = index of target, or -1
+linear_search:
+    mov rcx, 0              ; Index
+next:
+    cmp rcx, rdx
+    jae not_found
+    cmp [rsi + rcx*8], rdi
+    je found
+    inc rcx
+    jmp next
+found:
+    mov rax, rcx
+    ret
+not_found:
+    mov rax, -1
+    ret
+`;
+
 export interface Snippet {
 	id: string;
 	display_name: string;
@@ -243,6 +283,13 @@ export interface Snippet {
 }
 
 export const snippets: Record<string, Snippet> = {
+	linear_search_NASM: {
+		id: "linear_search_NASM",
+		display_name: "Linear search (NASM)",
+		description: "Search an array of 64-bit integers for a target value and store its index, or -1 if it is absent.",
+		mode: "NASM_trunk",
+		editorContent: linear_search_nasm,
+	},
 	syscall_GNU: {
 		id: "syscall_GNU",
 		display_name: "Syscall (GNU as)",
