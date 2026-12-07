@@ -17,6 +17,20 @@ A laptop is best; a phone works for this activity.</p>
 completing it, not for correct answers. It is also part of a research study on how students learn this material, so please
 answer every question as carefully and honestly as you can. A thoughtful wrong answer helps us more than a guess, and
 "I don't know" is a fine answer.</p>
+<section class="step background">
+<h2>Background (1 minute; you only need these five ideas)</h2>
+<ul>
+  <li><strong>GPU.</strong> A separate processor on its own board that does the language model's math. Like a CPU, it draws power
+  all the time, and more when it is working.</li>
+  <li><strong>Model server.</strong> A long-running process, like a daemon, that keeps the model in GPU memory and answers requests
+  from other processes.</li>
+  <li><strong>Model request.</strong> A process sends text (a prompt) to the model server; the server runs the model on the GPU and
+  sends text back.</li>
+  <li><strong>Idle power.</strong> What the GPU board draws with no model loaded and nothing to do: 38.7 W here. We report power
+  <em>above</em> that idle power.</li>
+  <li><strong>Energy = power × time.</strong> Joules = watts × seconds. 10 W for 20 s is 200 J.</li>
+</ul>
+</section>
 <section id="step1" class="step">
 <h2>Step 1 · Before you start (2 minutes)</h2>
 <ol>
@@ -96,7 +110,7 @@ area under the GPU line is the energy used while waiting.</p>
   (power × time for each of the two parts, then add), and its share of the 3,502 J. Compare it with your question 3.</li>
   <li><strong>Revisit questions 1–4.</strong> Write any answer you would now change, and what in the timeline made you change it.
   Write "no change" if you would keep it.</li>
-  <li><strong>Power states.</strong> Why does the GPU wait at a lower power before its first request than after it has served
+  <li><strong>Power states (optional).</strong> Why does the GPU wait at a lower power before its first request than after it has served
   requests? Suggest an explanation in OS terms (for example, how a CPU frequency governor or idle states behave). What would
   you measure to check it?</li>
   <li><strong>Predict.</strong> Version 2 keeps one agent process running and sends every turn to it. If that shortens the time with no
