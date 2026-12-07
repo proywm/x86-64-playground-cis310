@@ -83,7 +83,7 @@ to the model server over HTTP; the model server runs the model on the GPU. We me
 <tr><td>Time from the first turn's start to the last turn's end</td><td>51.1 s</td></tr>
 <tr><td>Time from each turn's start to its first model request (the new agent process starting up)</td><td>about 13 s per turn, 40 s in all</td></tr>
 <tr><td>Time with a model request running (5 requests)</td><td>9.5 s</td></tr>
-<tr><td>Time with <em>no</em> model request running (51.1 s − 9.5 s; mostly start-up)</td><td>41.6 s</td></tr>
+<tr><td>Time with <em>no</em> model request running (51.1 s − 9.5 s)</td><td>41.6 s</td></tr>
 <tr><td>GPU energy above the empty board's idle power (38.7 W)</td><td>3,502 J</td></tr>
 <tr><td>Time the model server needed to start and load the model into GPU memory (once, before the run)</td><td>39 s</td></tr>
 <tr><td>Both questions answered correctly?</td><td>Yes</td></tr>
@@ -112,7 +112,7 @@ to the model server over HTTP; the model server runs the model on the GPU. We me
   <div class="choices">(a) The file system. (b) The CPU scheduler. (c) The page-fault handler. (d) The shell.</div></li>
   <li><strong>Confidence.</strong> How confident are you in your answers to questions 1 and 2? 1 (not at all) to 5 (very).</li>
 </ol>
-<p>Optional, on your sheet: one sentence on why you chose your answer to question 1.</p>
+<p><strong>Then write one sentence on your sheet:</strong> why did you choose your answer to question 1? ("I guessed" is a fine answer.)</p>
 </section>
 
 <section id="lockedB" class="step locked" hidden>
@@ -132,8 +132,8 @@ behind the power lines. Labels give each wait's length and average power, and th
 area under the GPU line is the energy used while waiting.</p>
 <a href="partb_v1.png" target="_blank" title="Open full size"><img src="partb_v1.png" alt="Version 1 cross-layer timeline over 51 seconds. Each of three turns starts a new agent process that spends about 13 seconds starting up before its first model request. The model stays loaded in GPU memory throughout. Model requests run for about 9.5 seconds in total. GPU power above idle is low during the first start-up and higher during the later start-ups; CPU package power stays between about 75 and 105 watts throughout."></a>
 <p class="zoom">Click the picture to open it full size.</p>
-<p>Answer questions 1–5 again, now with the figure, in the <strong>Part B</strong> column of your sheet. Keep an answer or
-change it; do not erase your Part A answers. Then answer questions 6 and 7.</p>
+<p>Answer questions 1–5 again, now with the figure, in the <strong>Part B</strong> column of your sheet. Circle an
+answer for every question, even if it is the same as in Part A; do not erase your Part A answers. Then answer questions 6 and 7.</p>
 <ol>
   <li><strong>Root cause.</strong> Version 1 uses more GPU energy than its work needs. What is the main reason?
   <div class="choices">(a) Long answers: writing the answers (decode) takes most of the time.<br>
