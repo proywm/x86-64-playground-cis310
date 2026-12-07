@@ -24,7 +24,11 @@ $: canstart =
 	$blinkStore.state === blink.states.PROGRAM_LOADED ||
 	$blinkStore.state === blink.states.PROGRAM_STOPPED;
 
-$: canstep = $blinkStore.state === blink.states.PROGRAM_RUNNING;
+$: canstep = canStep($blinkStore);
+
+function canStep(snapshot) {
+	return snapshot.state === blink.states.PROGRAM_RUNNING && !blink.runningToBreakpoint;
+}
 
 $: cancompile =
 	$blinkStore.state !== blink.states.NOT_READY &&
