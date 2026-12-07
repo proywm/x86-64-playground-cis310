@@ -6,6 +6,11 @@ import Registers from './components/Registers.svelte';
 import Disassembler from './components/Disassembler.svelte';
 import Terminal from './components/Terminal.svelte';
 import Controls from './components/Controls.svelte';
+import CEquivalent from './components/CEquivalent.svelte';
+import { cEquivalent } from './core/labCode';
+import { labExample } from './core/labParams';
+
+const cCode = labExample ? cEquivalent[labExample] : undefined;
 
 </script>
 
@@ -14,7 +19,7 @@ import Controls from './components/Controls.svelte';
 
 	<Pane defaultSize={28} class="pf__pane pf__pane--h100">
 		<PaneGroup direction="vertical" class="pf__panegroup pf__panegroup--vertical">
-			<Pane defaultSize={72} class="pf__pane">
+			<Pane defaultSize={cCode ? 52 : 72} class="pf__pane">
 		<div class="pane">
 
           <Controls mobile={false} showEditor={true}/>
@@ -24,13 +29,13 @@ import Controls from './components/Controls.svelte';
 		</div>
 			</Pane>
 			<PaneResizer class="pf__resizer pf__resizer--horizontal" />
-			<Pane defaultSize={28} class="pf__pane">
+			<Pane defaultSize={cCode ? 48 : 28} class="pf__pane">
         <div class="pane">
           <div class="pane__bar">
-            <p>Terminal</p>
+            <p>{cCode ? 'C equivalent (goto version)' : 'Terminal'}</p>
           </div>
           <div class="pane__content">
-            <Terminal/>
+            {#if cCode}<CEquivalent code={cCode} />{:else}<Terminal/>{/if}
           </div>
         </div>
 			</Pane>
