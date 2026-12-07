@@ -39,7 +39,8 @@ questions over three turns.</p>
 the model server and exits when the turn ends.</p>
 <p><strong>The system we measured.</strong> Both programs run on one workstation. The agent runs on the CPU and sends each prompt
 to the model server over HTTP; the model server runs the model on the GPU. We measured the GPU board's power and the CPU's power.</p>
-<img src="setup.png" alt="System setup. You type a question. On one workstation, the CPU (AMD Threadripper PRO 5955WX) runs the operating system, the OpenClaw agent process (in Version 1 a new one for every turn, which exits when the turn ends) and the always-running model server process (vLLM). They exchange prompts and answers over HTTP inside the machine. The GPU (NVIDIA RTX 4090, 24 GB) holds the Qwen2.5-7B model weights, loaded once before the run, and computes only while a request runs (prefill, then decode). Measured: CPU package power and GPU board power. In many real deployments the model server runs on a separate GPU server.">
+<a href="setup.png" target="_blank" title="Open full size"><img src="setup.png" alt="System setup. You type a question. On one workstation, the CPU (AMD Threadripper PRO 5955WX) runs the operating system, the OpenClaw agent process (in Version 1 a new one for every turn, which exits when the turn ends) and the always-running model server process (vLLM). They exchange prompts and answers over HTTP inside the machine. The GPU (NVIDIA RTX 4090, 24 GB) holds the Qwen2.5-7B model weights, loaded once before the run, and computes only while a request runs (prefill, then decode). Measured: CPU package power and GPU board power. In many real deployments the model server runs on a separate GPU server."></a>
+<p class="zoom">Click the picture to open it full size.</p>
 <table class="facts">
 <tr><th>Measured for Version 1 (RTX 4090 GPU, three turns)</th><th></th></tr>
 <tr><td>Time from the first turn's start to the last turn's end</td><td>51.1 s</td></tr>
@@ -83,7 +84,8 @@ while the model reads the prompt (prefill) and <strong>light green</strong> whil
 <strong>Hardware</strong>: GPU board power above the empty board's idle power, and CPU package power. The same colours are shaded
 behind the power lines. Labels give each wait's length and average power, and the CPU's average power; the shaded
 area under the GPU line is the energy used while waiting.</p>
-<img src="partb_v1.png" alt="Version 1 cross-layer timeline over 51 seconds. Each of three turns starts a new agent process that spends about 13 seconds starting up before its first model request. The model stays loaded in GPU memory throughout. Model requests run for about 9.5 seconds in total. GPU power above idle is low during the first start-up and higher during the later start-ups; CPU package power stays between about 75 and 105 watts throughout.">
+<a href="partb_v1.png" target="_blank" title="Open full size"><img src="partb_v1.png" alt="Version 1 cross-layer timeline over 51 seconds. Each of three turns starts a new agent process that spends about 13 seconds starting up before its first model request. The model stays loaded in GPU memory throughout. Model requests run for about 9.5 seconds in total. GPU power above idle is low during the first start-up and higher during the later start-ups; CPU package power stays between about 75 and 105 watts throughout."></a>
+<p class="zoom">Click the picture to open it full size.</p>
 <p>Remember: credit is for completing the activity, not for correct answers, but please answer as carefully as you can.</p>
 <p>Write in the <strong>Part B</strong> column and lines of your sheet. Do not erase your Part A answers.</p>
 <ol start="6">

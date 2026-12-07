@@ -23,3 +23,4 @@ img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 6px; }
 code { background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
 .takeaway { border-color: #16a34a; background: #f0fdf4; }
 .note-box { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 10px; padding: 10px 14px; }
+.zoom { margin: 2px 0 10px; color: #64748b; font-size: .85rem; }
