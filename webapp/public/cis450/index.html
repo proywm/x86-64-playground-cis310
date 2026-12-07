@@ -19,6 +19,10 @@ answer every question as carefully and honestly as you can. A thoughtful wrong a
 "I don't know" is a fine answer.</p>
 <section class="step background">
 <h2>Background (1 minute): new terms, mapped to OS ideas you already know</h2>
+<p class="framing">In this course, one design goal of an operating system is <strong>performance</strong>: keep the CPU doing
+useful work, not waiting. In modern language-model (LLM) systems, <strong>energy</strong> is also a constrained resource, and how
+well it is used matters just as much. Today you apply the same OS reasoning (what is running, what is waiting, what is wasted) to
+energy.</p>
 <p>On the left is the system you know from this course; on the right is the new one. Each layer on the right plays the role of
 the layer beside it on the left.</p>
 <a href="mapping.png" target="_blank" title="Open full size"><img src="mapping.png" alt="Two stacks side by side. Left, what you know: applications (shell, browser, OpenClaw agent) run as processes; the operating system's CPU scheduler keeps a run queue of ready processes and picks which runs next on the CPU; the CPU cores run instructions and draw power even when idle, more when busy. Right, new here: clients send model requests (prompt in, answer out); the model server (vLLM) is a request scheduler with a request queue that picks which requests run in the next GPU step; the GPU runs the model's math, keeps the model in GPU memory, and draws power even when idle, more when busy. Each right layer plays the role of the left layer beside it. An arrow shows the OpenClaw agent process sending its model requests to the model server."></a>

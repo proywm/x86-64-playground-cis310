@@ -29,3 +29,4 @@ code { background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
 .background li { margin: 6px 0; }
 .map td, .map th { vertical-align: top; }
 .map td:first-child { width: 48%; }
+.framing { font-size: 1.05rem; border-left: 4px solid #1e3a5f; padding-left: 10px; }
