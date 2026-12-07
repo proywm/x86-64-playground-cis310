@@ -4,42 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CIS 310 activity: linear search in x86-64</title>
-<style>
-  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d232a; margin: 0; }
-  main { max-width: 820px; margin: 0 auto; padding: 26px 20px 48px; }
-  h1 { font-size: 1.5rem; margin: 0 0 6px; }
-  h2 { font-size: 1.15rem; margin: 28px 0 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
-  .links a { display: inline-block; margin: 6px 10px 6px 0; padding: 10px 14px; border-radius: 8px; background: #1e3a5f; color: #fff; text-decoration: none; font-weight: 600; }
-  .links a.b { background: #7c3aed; }
-  .note { background: #f1f5f9; border-radius: 8px; padding: 10px 14px; }
-  ol li { margin: 10px 0; }
-  table { border-collapse: collapse; margin: 6px 0; }
-  td, th { border: 1px solid #94a3b8; padding: 4px 10px; min-width: 70px; text-align: center; }
-  .write { display: block; border-bottom: 1px solid #94a3b8; height: 1.6em; }
-  @media print { .links, .noprint { display: none; } main { padding: 0; } body { font-size: 11pt; } h2 { break-before: auto; } }
-</style>
+<link rel="stylesheet" href="../activity.css">
 </head>
 <body>
-<main>
+<div id="timer" class="timer" hidden></div>
+<main data-activity="cis310-linear-search">
 <h1>Linear search in x86-64: what does the processor do?</h1>
-<p>CIS 310 · class participation activity · about 30 minutes. Answer on the paper sheet. Part A uses the Playground
-<em>without</em> the execution-cycle view; Part B uses it <em>with</em> the view. Do not erase your Part A answers.</p>
-<p class="note">Before you start, read the <a href="../consent/">research information and consent</a> page. Your choice does not
-affect your participation credit.</p>
+<p class="lead">CIS 310 · class participation · 30 minutes · work on your own. Everything you need is on this page.
+Use a laptop with Chrome, Edge or Firefox; a phone screen is too small.</p>
 
-<h2>Part A · 15 minutes · without the execution-cycle view</h2>
-<div class="links"><a href="../before/?example=linear_search_NASM">Open Part A: Playground (linear search)</a></div>
-<p class="noprint">Click <strong>compile</strong>, then use <strong>stepi</strong> to run one instruction at a time. Watch the
-Registers, Disassembly and Memory (Stack) panels.</p>
+<section id="step1" class="step">
+<h2>Step 1 · Before you start (2 minutes)</h2>
+<ol>
+  <li>Take one <strong>answer sheet</strong> and one <strong>consent slip</strong>. Write your name on the answer sheet.</li>
+  <li>Read the <a href="../consent/" target="_blank">research information and consent page</a> (opens in a new tab).</li>
+  <li>On the consent slip, mark <strong>Yes</strong> or <strong>No</strong>, fold it, and put it in the envelope held by
+  the facilitator. Your participation credit is the same either way.</li>
+</ol>
+<label class="check"><input type="checkbox" id="ready"> I have my answer sheet and I have handed in my consent slip (Yes or No).</label>
+<button id="startA" class="start" disabled>Start Part A (15 minutes)</button>
+</section>
+
+<section id="partA" class="step" hidden>
+<h2>Part A · 15 minutes · the Playground without the execution-cycle view</h2>
+<p><a class="open a" href="../before/?example=linear_search_NASM" target="_blank">Open the Part A Playground (new tab)</a></p>
+<div class="how"><strong>How to use it.</strong> The linear search program is already loaded on the left.
+<ol>
+  <li>Click <strong>compile</strong>. The program is assembled and paused before its first instruction.</li>
+  <li>Click <strong>stepi</strong> to execute one instruction at a time.</li>
+  <li><strong>Registers</strong> panel: <code>rip</code> is the program counter, <code>rsp</code> the stack pointer.
+  <strong>Disassembly</strong> panel: each instruction's address; the highlighted line is the next instruction.
+  <strong>Memory → Stack</strong>: the values on the stack.</li>
+  <li>To start over, click <strong>compile</strong> again.</li>
+</ol></div>
+<p>Write your answers in the <strong>Part A</strong> column of your sheet.</p>
 <ol>
   <li><strong>What does it compute?</strong> In your own words, what does this program do? Which value ends up in
   <code>result</code> for the given data, and why?</li>
   <li><strong>Trace the loop.</strong> For each pass through the loop, write the value of <code>rcx</code>, the array element
-  being compared, and whether <code>je found</code> jumps.
-  <table><tr><th>pass</th><th>rcx</th><th>element</th><th>je taken?</th></tr>
-  <tr><td>1</td><td></td><td></td><td></td></tr><tr><td>2</td><td></td><td></td><td></td></tr>
-  <tr><td>3</td><td></td><td></td><td></td></tr><tr><td>4</td><td></td><td></td><td></td></tr>
-  <tr><td>5</td><td></td><td></td><td></td></tr></table></li>
+  being compared, and whether <code>je found</code> jumps (table on your sheet).</li>
   <li><strong>Program counter (RIP).</strong> Step until the first <code>cmp rcx, rdx</code> is the next instruction.
   What value is in RIP, and what does that value mean? What will RIP be after this instruction executes, and why?</li>
   <li><strong>Stack pointer (RSP).</strong> Write RSP just before and just after <code>call linear_search</code>. By how much
@@ -51,20 +54,37 @@ Registers, Disassembly and Memory (Stack) panels.</p>
   <code>target = 25</code>? How many if the target were not in the array? (Hint: count the instructions in one pass of the loop.)</li>
   <li><strong>Confidence.</strong> How confident are you in your Part A answers? 1 (not at all) to 5 (very).</li>
 </ol>
+</section>
 
-<h2>Part B · 15 minutes · with the execution-cycle view</h2>
-<div class="links"><a class="b" href="../?example=linear_search_NASM&amp;cycle=on">Open Part B: Playground with the execution cycle</a></div>
-<p class="noprint">Compile, then click <strong>stepi</strong> and watch the <strong>Execution cycle</strong> panel play Fetch,
-Decode and Execute for each instruction. You can replay the last instruction.</p>
+<section id="lockedB" class="step locked" hidden>
+<h2>Part B opens automatically when Part A's 15 minutes are over</h2>
+<p>Keep working on Part A. Do not change your Part A answers after Part B opens.</p>
+</section>
+
+<section id="partB" class="step" hidden>
+<h2>Part B · 15 minutes · the Playground with the execution-cycle view</h2>
+<p><a class="open b" href="../?example=linear_search_NASM&amp;cycle=on" target="_blank">Open the Part B Playground (new tab)</a></p>
+<div class="how"><strong>What is new.</strong> The <strong>Execution cycle</strong> panel above the Disassembly shows the
+processor's <strong>Fetch</strong>, <strong>Decode</strong> and <strong>Execute</strong> steps. Click <strong>compile</strong>,
+then <strong>stepi</strong>: the panel plays the three steps for one instruction and shows which registers and memory are read and
+written. Use <strong>Replay last instruction</strong> to watch it again.</div>
+<p>Write in the <strong>Part B</strong> column of your sheet. Do not erase your Part A answers.</p>
 <ol start="8">
-  <li><strong>Revisit questions 1–6.</strong> In the Part B column of your sheet, write any answer you would now change, and
-  what in the view made you change it. Write "no change" if you would keep it.</li>
+  <li><strong>Revisit questions 1–6.</strong> For each, write any answer you would now change, and what in the view made you
+  change it. Write "no change" if you would keep it.</li>
   <li><strong>Rate the view.</strong> The execution-cycle view helped me understand… (1 strongly disagree to 5 strongly agree)
-  <br>(a) what RIP holds and how it changes · (b) what <code>call</code> and <code>ret</code> do to RSP and the stack ·
-  (c) what one instruction does step by step · (d) how many instructions the search executes</li>
+  (a) what RIP holds and how it changes · (b) what <code>call</code> and <code>ret</code> do to RSP and the stack ·
+  (c) what one instruction does step by step · (d) how many instructions the search executes.</li>
   <li><strong>Most and least helpful.</strong> Which part of the view helped you most? Which part was confusing or not useful?</li>
   <li><strong>Confidence.</strong> How confident are you in your answers now? 1 to 5.</li>
 </ol>
+</section>
+
+<section id="finish" class="step" hidden>
+<h2>Finish</h2>
+<p>When the timer says time is up (or when you are done), hand your <strong>answer sheet</strong> to the facilitator. Thank you!</p>
+</section>
 </main>
+<script src="../activity.js"></script>
 </body>
 </html>
