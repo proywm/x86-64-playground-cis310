@@ -36,6 +36,19 @@ jobs:
           npm run build
           rm -f dist/CNAME
           cp ../LICENSE.txt dist/LICENSE.txt
+      - name: Check out the pre-execution-cycle Playground (lab-before)
+        uses: actions/checkout@v4
+        with:
+          ref: lab-before
+          path: before-src
+      - name: Build the before version into /before/
+        working-directory: before-src/webapp
+        run: |
+          npm ci
+          npm run build
+          rm -f dist/CNAME
+          mkdir -p ../../webapp/dist/before
+          cp -r dist/. ../../webapp/dist/before/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: webapp/dist
