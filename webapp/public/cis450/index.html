@@ -72,9 +72,15 @@ Part A asks you to predict that; Part B shows you.</p>
 
 <section id="partB" class="step" hidden>
 <h2>Part B · 15 minutes · with the power timeline</h2>
-<p>The board's power reading over the same three turns of Version 1. <strong>Green bands</strong>: a model request is in flight.
-<strong>Dashed lines</strong>: a turn (a new agent process) starts. The vertical axis is power above the empty board's idle power.</p>
-<img src="timeline_v1.png" alt="Version 1 GPU power above idle over 51 seconds: three short green bands of model requests; between them the GPU waits at roughly 5 W in the first turn and 40 to 55 W above idle in later turns while new agent processes start.">
+<p>The same three turns of Version 1, with every layer on one time axis. <strong>Application</strong>: the agent's three
+turns. <strong>Operating system</strong>: each turn's new agent process; <strong>orange</strong> is the process starting up (the OS
+creates it, and the agent loads its code, initializes and prepares the turn), <strong>grey</strong> is the agent running the turn.
+<strong>Model server</strong>: the model stays loaded in GPU memory the whole time; each model request is <strong>dark green</strong>
+while the model reads the prompt (prefill) and <strong>light green</strong> while it writes the answer (decode).
+<strong>Hardware</strong>: GPU board power above the empty board's idle power, and CPU package power. The same colours are shaded
+behind the power lines. Labels give each wait's length and average power, and the CPU's average power; the shaded
+area under the GPU line is the energy used while waiting.</p>
+<img src="partb_v1.png" alt="Version 1 cross-layer timeline over 51 seconds. Each of three turns starts a new agent process that spends about 13 seconds starting up before its first model request. The model stays loaded in GPU memory throughout. Model requests run for about 9.5 seconds in total. GPU power above idle is low during the first start-up and higher during the later start-ups; CPU package power stays between about 75 and 105 watts throughout.">
 <p>Remember: credit is for completing the activity, not for correct answers, but please answer as carefully as you can.</p>
 <p>Write in the <strong>Part B</strong> column and lines of your sheet. Do not erase your Part A answers.</p>
 <ol start="6">
