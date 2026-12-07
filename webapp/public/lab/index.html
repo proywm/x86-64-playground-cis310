@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CIS 310 activity: linear search in x86-64</title>
+<title>CIS 310: Mission Trace at Orbital Lens</title>
 <link rel="stylesheet" href="../activity.css">
 </head>
 <body>
 <div id="timer" class="timer" hidden></div>
 <main data-activity="cis310-linear-search">
-<h1>Linear search in x86-64: what does the processor do?</h1>
+<h1>Mission Trace: find sensor 25 before launch</h1>
 <p class="lead">CIS 310 · class participation · 30 minutes · work on your own. Everything you need is on this page.
 Use a laptop with Chrome, Edge or Firefox; a phone screen is too small.</p>
 
@@ -17,6 +17,16 @@ Use a laptop with Chrome, Edge or Firefox; a phone screen is too small.</p>
 completing it, not for correct answers. It is also part of a research study on how students learn this material, so please
 answer every question as carefully and honestly as you can. A thoughtful wrong answer helps us more than a guess, and
 "I don't know" is a fine answer.</p>
+<section class="step story">
+<h2>Your new job</h2>
+<p><strong>Orbital Lens</strong> is a startup building a small camera satellite. Its flight computer runs x86-64 code on battery and
+solar power, so every instruction the processor fetches and every memory read costs time and energy that the satellite cannot get back.</p>
+<p>You have just joined the flight-software team. One routine, <code>linear_search</code>, looks up a sensor in the satellite's sensor
+table: the table holds sensor IDs <code>12, 7, 31, 4, 25, 9</code>, and the camera needs sensor <strong>25</strong>. Before launch, the lead
+engineer asks you to trace exactly what the processor does when this code runs: where the program counter points, what the stack
+pointer does, and when the processor reads instruction memory and data memory. "If we can't explain every step, it doesn't fly."</p>
+<p class="small">Orbital Lens is a made-up company; the program and every value on this page are real.</p>
+</section>
 <section id="step1" class="step">
 <h2>Step 1 · Before you start (2 minutes)</h2>
 <ol>
@@ -30,7 +40,7 @@ answer every question as carefully and honestly as you can. A thoughtful wrong a
 </section>
 
 <section id="partA" class="step" hidden>
-<h2>Part A · 15 minutes · the Playground without the execution-cycle view</h2>
+<h2>Part A · 15 minutes · trace it with the standard debugger view</h2>
 <p><a class="open a" href="../before/?example=linear_search_NASM" target="_blank">Open the Part A Playground (new tab)</a></p>
 <div class="how"><strong>How to use it.</strong> The linear search program is already loaded on the left.
 <ol>
@@ -70,7 +80,7 @@ answer every question as carefully and honestly as you can. A thoughtful wrong a
 </section>
 
 <section id="partB" class="step" hidden>
-<h2>Part B · 15 minutes · the Playground with the execution-cycle view</h2>
+<h2>Part B · 15 minutes · the new execution-cycle view arrives</h2>
 <p><a class="open b" href="../?example=linear_search_NASM&amp;cycle=on" target="_blank">Open the Part B Playground (new tab)</a></p>
 <div class="how"><strong>What is new.</strong> The <strong>Execution cycle</strong> panel above the Disassembly shows the
 processor's <strong>Fetch</strong>, <strong>Decode</strong> and <strong>Execute</strong> steps. Click <strong>compile</strong>,
@@ -102,7 +112,7 @@ written. Use <strong>Replay last instruction</strong> to watch it again.</div>
 </section>
 
 <section id="takeaway" class="step takeaway" hidden>
-<h2>What to remember</h2>
+<h2>What you would report to the lead engineer (and what to remember)</h2>
 <ol>
   <li><strong>RIP</strong> holds the address of the <em>next</em> instruction, in <strong>instruction memory</strong>. Every
   instruction is fetched from there using RIP, so instruction memory is read once for every instruction executed: 39 times in
