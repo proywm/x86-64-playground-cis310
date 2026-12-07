@@ -20,7 +20,7 @@ function resizeForCycle(open: boolean) {
     const layout = paneGroup.getLayout();
     if (layout.length !== 4) return;
     previousLayout = layout;
-    paneGroup.setLayout([20, 48, 14, 18]);
+    paneGroup.setLayout([15, 57, 13, 15]);
   } else if (!open && previousLayout !== null) {
     paneGroup.setLayout(previousLayout);
     previousLayout = null;

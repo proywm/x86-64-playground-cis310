@@ -20,6 +20,7 @@ export let showCycle = cycleMode === 'on';
 export let cycleStepping = false;
 let cycle;
 let cycleSummary;
+let listColumn;
 
 export function step() {
   if (showCycle && cycle) {
@@ -40,6 +41,9 @@ function updateInstruction() {
     const addressButton = row.querySelector('button[data-address]');
     if (!addressButton || BigInt('0x' + addressButton.dataset.address) !== address) continue;
     const bytes = row.querySelector('td.hex')?.textContent.replace(/\s/g, '');
+    for (const other of elem.querySelectorAll('tr.rip-next')) other.classList.remove('rip-next');
+    row.classList.add('rip-next');
+    row.scrollIntoView({ block: 'center' });
     instruction = {
       address,
       mnemonic: row.querySelector('td.str')?.textContent.trim() ?? '',
@@ -95,7 +99,9 @@ function scrollRip(elem, currline) {
 	const n = elem.childNodes[currline];
 	if (n) {
 		n.classList.add("current");
-		if (!showCycle && !isElementInViewport(n)) {
+		if (showCycle) {
+			n.scrollIntoView({ block: "center" });
+		} else if (!isElementInViewport(n)) {
 			n.scrollIntoView({ behaviour: "smooth" });
 		}
 	}
@@ -203,7 +209,7 @@ onMount(async () => {
 });
 </script>
 
-<div class="disass" class:fail={disassebly_fail} class:exit={program_stopped}>
+<div class="disass" class:split={showCycle} class:fail={disassebly_fail} class:exit={program_stopped}>
   {#if cycleMode !== 'off'}
   <details class="cycle-view" open={cycleMode === 'on'} on:toggle={(event) => {
     showCycle = event.currentTarget.open;
@@ -213,7 +219,9 @@ onMount(async () => {
     {#if showCycle}<ExecutionCycle {instruction} bind:this={cycle} bind:stepping={cycleStepping} />{/if}
   </details>
   {/if}
+  <div class="col-list" bind:this={listColumn}>
   <div class="breakpoint-bar">
+    {#if showCycle}<span class="rip-legend">▶ = next instruction (RIP). The diagram shows the instruction just executed.</span>{/if}
     <span>Breakpoints: {breakpointCount}. Click a circle to toggle.</span>
     <span role="status">{breakpointStatus}</span>
     {#if breakpointRunning}
@@ -239,10 +247,20 @@ onMount(async () => {
       {/each}
     </tbody>
   </table>
+  </div>
 </div>
 
 <style>
   .cycle-view { padding: .4rem .5rem; }
+  /* With the execution cycle open: diagram on the left, instruction list on the right, each scrolling on its own. */
+  .split { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); height: 100%; }
+  .split > .cycle-view, .split > .col-list { overflow: auto; min-height: 0; }
+  .split > .col-list { border-left: 1px solid var(--theme-panel-border); }
+  .split :global(td.hex) { display: none; }
+  .split :global(td.addr) { white-space: nowrap; }
+  .rip-legend { color: #f59e0b; font-weight: 600; }
+  .split :global(tr.rip-next) { outline: 2px solid #f59e0b; outline-offset: -2px; }
+  .split :global(tr.rip-next td.addr)::before { content: "▶ "; color: #f59e0b; }
   summary { cursor: pointer; font-weight: 600; }
   .breakpoint-bar { display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem .5rem; }
   .disass :global(button.breakpoint) {
