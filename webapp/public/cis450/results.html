@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIS 450 activity: what Version 2 measured</title>
+<style>body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d232a;margin:0}main{max-width:900px;margin:0 auto;padding:26px 20px 48px}
+h1{font-size:1.5rem}table{border-collapse:collapse;margin:10px 0}td,th{border:1px solid #94a3b8;padding:4px 10px;text-align:right}td:first-child,th:first-child{text-align:left}
+img{max-width:100%;border:1px solid #e2e8f0;border-radius:6px}</style></head>
+<body><main>
+<h1>What happened when the agent process was kept running</h1>
+<img src="timeline_both.png" alt="Two timelines. Version 1 waits with no request in flight for about 42 seconds over three turns; Version 2 sends every turn to an already-running agent process and waits about 11 seconds.">
+<table>
+<tr><th>Three turns, RTX 4090</th><th>Version 1: new process per turn</th><th>Version 2: reuse running process</th></tr>
+<tr><td>Time</td><td>51.1 s</td><td>20.7 s</td></tr>
+<tr><td>GPU energy above idle</td><td>3,502 J</td><td>2,440 J (30.3% less)</td></tr>
+<tr><td>Time with no request in flight</td><td>41.6 s</td><td>11.1 s</td></tr>
+<tr><td>GPU energy with no request in flight</td><td>1,368 J (39.1% of the run)</td><td>282 J</td></tr>
+<tr><td>GPU energy while requests ran</td><td>2,134 J</td><td>2,158 J</td></tr>
+<tr><td>CPU package energy</td><td>4,230 J (83 W average)</td><td>1,858 J (90 W average)</td></tr>
+<tr><td>Model requests and answers</td><td>5; both questions correct</td><td>5, identical requests; both questions correct</td></tr>
+</table>
+<p>The model did the same work in both versions. The saving came from time the GPU spent holding the model with nothing to run,
+while the host created and initialized a new agent process each turn.</p>
+</main></body></html>

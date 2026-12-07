@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIS 450 activity: does a waiting GPU cost energy?</title>
+<style>
+  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d232a; margin: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 26px 20px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  h2 { font-size: 1.15rem; margin: 28px 0 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+  .note { background: #f1f5f9; border-radius: 8px; padding: 10px 14px; }
+  .facts td, .facts th { border: 1px solid #94a3b8; padding: 4px 10px; text-align: left; }
+  .facts { border-collapse: collapse; margin: 8px 0; }
+  ol li { margin: 10px 0; }
+  img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 6px; }
+  details { margin-top: 10px; }
+  .choices { margin: 4px 0 0 18px; }
+  @media print { .noprint { display: none; } main { padding: 0; } body { font-size: 11pt; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Does a waiting GPU cost energy?</h1>
+<p>CIS 450 · class participation activity · about 30 minutes. Answer on the paper sheet. Part A gives you the program and
+its total energy. Part B adds a power timeline. Do not erase your Part A answers.</p>
+<p class="note">Before you start, read the <a href="consent/">research information and consent</a> page. Your choice does not
+affect your participation credit.</p>
+
+<h2>The program</h2>
+<p><strong>OpenClaw</strong> is an open-source personal assistant that runs on your own machine. A language model runs in a
+separate <em>model server</em> process that keeps the model loaded in GPU memory and answers requests. You ask the assistant two
+questions over three turns.</p>
+<p>In <strong>Version 1</strong>, every turn runs the command-line program, which <strong>starts a new agent process</strong>
+(the OS creates the process and the agent loads its code and configuration). The new agent then sends one or more requests to the
+model server and exits when the turn ends.</p>
+
+<h2>Part A · 15 minutes · totals only</h2>
+<table class="facts">
+<tr><th>Measured for Version 1 (RTX 4090 GPU, three turns)</th><th></th></tr>
+<tr><td>Time from the first turn's start to the last turn's end</td><td>51.1 s</td></tr>
+<tr><td>GPU energy above the empty board's idle power (38.7 W)</td><td>3,502 J</td></tr>
+<tr><td>Model requests</td><td>5</td></tr>
+<tr><td>Both questions answered correctly?</td><td>Yes</td></tr>
+</table>
+<ol>
+  <li><strong>Process creation.</strong> List what the OS and the agent must do each time a turn starts a new agent process.
+  Which of these steps use the GPU?</li>
+  <li><strong>Power while waiting.</strong> While a new agent process starts, the model server has no request to run, but the model
+  stays loaded in GPU memory. Predict the GPU's power above the empty board's idle power during that time:
+  <div class="choices">(a) about 0 W · (b) 1–20 W · (c) 20–60 W · (d) more than 60 W.</div> Explain your choice.</li>
+  <li><strong>Where did the energy go?</strong> Predict what share of the 3,502 J was used while <em>no</em> model request was in flight:
+  <div class="choices">(a) under 10% · (b) 10–25% · (c) 25–50% · (d) over 50%.</div></li>
+  <li><strong>Your change.</strong> To use less GPU energy for the same answers, which change would you test first? Why?
+  <div class="choices">(a) Make the model give shorter answers. (b) Use a faster GPU. (c) Keep one agent process running and send
+  every turn to it, like a server (daemon). (d) Lower the GPU clock while requests run. (e) I need more evidence. What?</div></li>
+  <li><strong>Confidence.</strong> How confident are you in your Part A answers? 1 (not at all) to 5 (very).</li>
+</ol>
+
+<h2>Part B · 15 minutes · with the power timeline</h2>
+<details class="noprint"><summary><strong>Open Part B</strong> (only when your instructor says so)</summary>
+<p>The board's power reading over the same three turns of Version 1. Green bands: a model request is in flight. Dashed lines:
+a turn (a new agent process) starts.</p>
+<img src="timeline_v1.png" alt="Version 1 GPU power above idle over 51 seconds: three short green bands of model requests; between them the GPU waits at roughly 5 W in the first turn and 40 to 55 W above idle in later turns while new agent processes start.">
+<ol start="6">
+  <li><strong>Read the timeline.</strong> About how many seconds, in total, does the GPU spend with <em>no</em> request in flight?
+  About how many watts above idle does it draw while waiting?</li>
+  <li><strong>Energy = power × time.</strong> Estimate the energy used while waiting, and its share of the 3,502 J.</li>
+  <li><strong>Revisit questions 1–4.</strong> On your sheet, write any answer you would now change, and what in the timeline made you
+  change it. Write "no change" if you would keep it.</li>
+  <li><strong>Power states.</strong> Before the first request, the GPU waits at about 5 W above idle. After it has served requests, it
+  waits at about 40 W. Suggest an explanation in OS terms (for example, how a CPU frequency governor or idle states behave). What would
+  you measure to check it?</li>
+  <li><strong>Predict.</strong> Version 2 keeps one agent process running and sends every turn to it. If that shortens the time with no
+  request in flight from about 42 s to about 11 s, at a similar waiting power, how much GPU energy would you expect to save?</li>
+  <li><strong>The whole machine.</strong> During the three turns, the CPU package used 4,230 J in Version 1 and 1,858 J in Version 2, while
+  its average power was similar (83 W and 90 W). Explain with energy = power × time. Which OS work did Version 2 avoid?</li>
+  <li><strong>Rate the timeline.</strong> The timeline helped me… (1 strongly disagree to 5 strongly agree)
+  (a) see where the GPU spent energy · (b) choose a change · (c) connect process creation to energy use.</li>
+  <li><strong>Confidence.</strong> How confident are you in your answers now? 1 to 5.</li>
+</ol>
+</details>
+<p class="noprint" style="margin-top:24px;color:#64748b;font-size:.9rem">Measured on an NVIDIA RTX 4090 with one run of each version.
+Energy is the GPU board's energy above its idle power with no model loaded; power readings are shown as the board reports them.</p>
+</main>
+</body>
+</html>
