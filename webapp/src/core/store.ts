@@ -1,3 +1,4 @@
+import {labExample, labQueryString} from './labParams'
 import { writable, derived, get } from "svelte/store";
 import {Blink} from './blink'
 import {assemblers, Assemblers_key} from './assemblers'
@@ -13,6 +14,9 @@ function createBlinkStore(){
   //set the initial store content by inspecting the available
   //AppData sources in order of importance
   let defaultAppState = uri_getAppState()
+  if(!defaultAppState && labExample && snippets.hasOwnProperty(labExample)){
+    defaultAppState = snippetToAppState(snippets[labExample])
+  }
   if(!defaultAppState){
     defaultAppState = storage_getAppState()
   }
@@ -22,7 +26,7 @@ function createBlinkStore(){
   }
   //remove any search param from the url as soon as the page loads
   //TODO: is this pattern good?
-  window.history.replaceState(null, '', window.location.pathname);
+  window.history.replaceState(null, '', window.location.pathname + labQueryString());
 
   const store  = writable({
     term_buffer: "",

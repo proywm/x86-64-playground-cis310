@@ -3,6 +3,7 @@
   import { blinkStore } from '../core/store';
   import { snippetToAppState } from '../core/appState';
   import { snippets } from '../core/example_snippets';
+  import { labExample } from '../core/labParams';
 
   const seenKey = 'cis310-playground-walkthrough-v1';
   const blink = blinkStore.getInstance();
@@ -17,6 +18,8 @@
     || blink.runningToBreakpoint || blink.nativeExecutionPending;
 
   onMount(() => {
+    // Lab links (?example=...) open straight into the assigned program.
+    if (labExample) return;
     try {
       if (localStorage.getItem(seenKey)) return;
     } catch {

@@ -1,4 +1,5 @@
 <script>
+import { cycleMode } from '../core/labParams';
 import { onMount } from "svelte";
 import ExecutionCycle from "./ExecutionCycle.svelte";
 import { blinkStore, manual_render } from "../core/store";
@@ -15,7 +16,7 @@ let disassebly_fail = false;
 let breakpointStatus = '';
 let breakpointCount = 0;
 let breakpointRunning = false;
-export let showCycle = false;
+export let showCycle = cycleMode === 'on';
 export let cycleStepping = false;
 let cycle;
 let cycleSummary;
@@ -203,13 +204,15 @@ onMount(async () => {
 </script>
 
 <div class="disass" class:fail={disassebly_fail} class:exit={program_stopped}>
-  <details class="cycle-view" on:toggle={(event) => {
+  {#if cycleMode !== 'off'}
+  <details class="cycle-view" open={cycleMode === 'on'} on:toggle={(event) => {
     showCycle = event.currentTarget.open;
     updateInstruction();
   }}>
     <summary bind:this={cycleSummary}>Execution cycle</summary>
     {#if showCycle}<ExecutionCycle {instruction} bind:this={cycle} bind:stepping={cycleStepping} />{/if}
   </details>
+  {/if}
   <div class="breakpoint-bar">
     <span>Breakpoints: {breakpointCount}. Click a circle to toggle.</span>
     <span role="status">{breakpointStatus}</span>
