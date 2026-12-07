@@ -23,14 +23,13 @@ answer every question as carefully and honestly as you can. A thoughtful wrong a
 <tr><th>New term in this activity</th><th>What you already know from OS</th></tr>
 <tr><td><strong>GPU</strong>: a separate processor on its own board that does the language model's math</td>
     <td>Another processor, like a CPU core: it draws power even when idle, and more when busy</td></tr>
-<tr><td><strong>Model server</strong>: a process that keeps the model in GPU memory and answers requests</td>
-    <td>A daemon, like a web server or <code>sshd</code>: started once, keeps running, serves many clients</td></tr>
+<tr><td><strong>Model server (vLLM)</strong>: keeps the model in GPU memory; model requests wait in its queue, and it decides
+    which requests run on the GPU in each step</td>
+    <td>The CPU scheduler: ready processes wait in a run queue, and the scheduler picks which ones run on the CPU</td></tr>
 <tr><td><strong>Model request</strong>: the agent sends a prompt and waits for the answer</td>
-    <td>A blocking call, like <code>read()</code> or an RPC: the caller waits until the reply arrives</td></tr>
+    <td>A blocking call, like <code>read()</code>: the caller waits until the reply arrives</td></tr>
 <tr><td><strong>A new agent process for every turn</strong></td>
-    <td><code>fork()</code> + <code>exec()</code> for every request, like a CGI script: the start-up cost is paid every time</td></tr>
-<tr><td><strong>GPU waiting</strong> while no request is running</td>
-    <td>A CPU with nothing to run because every process is blocked: powered on, doing no useful work</td></tr>
+    <td><code>fork()</code> + <code>exec()</code> for every request: the start-up cost is paid every time</td></tr>
 <tr><td><strong>Idle power</strong>: what the GPU board draws with no model loaded and nothing to do (38.7 W)</td>
     <td>We report power <em>above</em> this idle power</td></tr>
 <tr><td><strong>Energy = power × time</strong></td>
@@ -50,7 +49,7 @@ answer every question as carefully and honestly as you can. A thoughtful wrong a
 </section>
 
 <section id="partA" class="step" hidden>
-<h2>Part A · 15 minutes · the program, its times and its total energy</h2>
+<h2>Part A · 15 minutes · the program, its times and its total energy (no figure yet)</h2>
 <p><strong>OpenClaw</strong> is an open-source personal assistant that runs on your own machine. A language model runs in a
 separate <em>model server</em> process that keeps the model loaded in GPU memory and answers requests. You ask the assistant two
 questions over three turns.</p>
@@ -68,26 +67,34 @@ to the model server over HTTP; the model server runs the model on the GPU. We me
 <tr><td>Time with a model request running (5 requests)</td><td>9.5 s</td></tr>
 <tr><td>Time with <em>no</em> model request running (51.1 s − 9.5 s; mostly start-up)</td><td>41.6 s</td></tr>
 <tr><td>GPU energy above the empty board's idle power (38.7 W)</td><td>3,502 J</td></tr>
+<tr><td>Time the model server needed to start and load the model into GPU memory (once, before the run)</td><td>39 s</td></tr>
 <tr><td>Both questions answered correctly?</td><td>Yes</td></tr>
 </table>
-<p>The table gives you every time. What it does not tell you is how much power the GPU draws while no request is running.
-Part A asks you to predict that; Part B shows you.</p>
-<p>Write your answers in the <strong>Part A</strong> column of your sheet.</p>
+<p>Use the table, the diagram and what you know from OS. Write your answers in the <strong>Part A</strong> column of your sheet.</p>
 <ol>
-  <li><strong>Process creation.</strong> Each new agent process takes about 13 s before its first model request. List what the OS
-  and the agent do in that time (think of <code>fork()</code>, <code>exec()</code>, loading code and libraries, reading files).
-  Which of these steps use the GPU?</li>
-  <li><strong>Power while waiting.</strong> While a new agent process starts up, the model server has no request to run, but the model
-  stays loaded in GPU memory. Predict the GPU's average power above the empty board's idle power during that time:
-  <div class="choices">(a) about 0 W · (b) 1–20 W · (c) 20–60 W · (d) more than 60 W.</div> Explain your choice.</li>
-  <li><strong>Where did the energy go?</strong> Use your power from question 2 and energy = power × time: about how much energy did
-  the GPU use during the 41.6 s with no request running, and what share of the 3,502 J is that? Show your calculation.
-  <div class="choices">(a) under 10% · (b) 10–25% · (c) 25–50% · (d) over 50%.</div></li>
-  <li><strong>Your change.</strong> To use less GPU energy for the same answers, which change would you test first? Why?
-  <div class="choices">(a) Make the model give shorter answers. (b) Use a faster GPU. (c) Keep one agent process running and send
-  every turn to it, like a server (daemon). (d) Lower the GPU clock while requests run. (e) I need more evidence. What?</div></li>
-  <li><strong>Confidence.</strong> How confident are you in your Part A answers? 1 (not at all) to 5 (very).</li>
+  <li><strong>Root cause.</strong> Version 1 uses more GPU energy than its work needs. What is the main reason?
+  <div class="choices">(a) Long answers: writing the answers (decode) takes most of the time.<br>
+  (b) Long prompts: reading the prompts (prefill) uses most of the energy.<br>
+  (c) Start-up waits: the GPU stays powered, with nothing to run, while each new agent process starts.<br>
+  (d) CPU scheduling: the model server gets too little CPU time.<br>
+  (e) A slow GPU: the GPU is too slow for this model.</div></li>
+  <li><strong>Best optimization.</strong> Which one change would save the most GPU energy for the same answers?
+  <div class="choices">(a) Use a faster GPU.<br>
+  (b) Unload the model from GPU memory after every turn.<br>
+  (c) Make the model give shorter answers.<br>
+  (d) Give the agent process a higher CPU priority (<code>nice</code>).<br>
+  (e) Keep one agent process running and send every turn to it.<br>
+  (f) Put several questions into one turn, so that fewer agent processes start.</div></li>
+  <li><strong>The OS at a turn's start.</strong> When a turn starts in Version 1, what does the OS do?
+  <div class="choices">(a) Wakes a thread inside the model server.<br>
+  (b) Loads the model into GPU memory.<br>
+  (c) Creates a new process (<code>fork()</code> + <code>exec()</code>) that loads the agent's code.<br>
+  (d) Nothing; the agent process is already running.</div></li>
+  <li><strong>OS analogy.</strong> Which OS component is the model server most like?
+  <div class="choices">(a) The file system. (b) The page-fault handler. (c) The CPU scheduler. (d) The shell.</div></li>
+  <li><strong>Confidence.</strong> How confident are you in your answers to questions 1 and 2? 1 (not at all) to 5 (very).</li>
 </ol>
+<p>Optional, on your sheet: one sentence on why you chose your answer to question 1.</p>
 </section>
 
 <section id="lockedB" class="step locked" hidden>
@@ -96,7 +103,7 @@ Part A asks you to predict that; Part B shows you.</p>
 </section>
 
 <section id="partB" class="step" hidden>
-<h2>Part B · 15 minutes · with the power timeline</h2>
+<h2>Part B · 15 minutes · the same questions, with the cross-layer figure</h2>
 <p>The same three turns of Version 1, with every layer on one time axis. <strong>Application</strong>: the agent's three
 turns. <strong>Operating system</strong>: each turn's new agent process; <strong>orange</strong> is the process starting up (the OS
 creates it, and the agent loads its code, initializes and prepares the turn), <strong>grey</strong> is the agent running the turn.
@@ -107,23 +114,33 @@ behind the power lines. Labels give each wait's length and average power, and th
 area under the GPU line is the energy used while waiting.</p>
 <a href="partb_v1.png" target="_blank" title="Open full size"><img src="partb_v1.png" alt="Version 1 cross-layer timeline over 51 seconds. Each of three turns starts a new agent process that spends about 13 seconds starting up before its first model request. The model stays loaded in GPU memory throughout. Model requests run for about 9.5 seconds in total. GPU power above idle is low during the first start-up and higher during the later start-ups; CPU package power stays between about 75 and 105 watts throughout."></a>
 <p class="zoom">Click the picture to open it full size.</p>
-<p>Remember: credit is for completing the activity, not for correct answers, but please answer as carefully as you can.</p>
-<p>Write in the <strong>Part B</strong> column and lines of your sheet. Do not erase your Part A answers.</p>
-<ol start="6">
-  <li><strong>Read the timeline.</strong> The power while waiting is not the same throughout. About how many watts above idle does
-  the GPU draw while waiting <em>before</em> the first request, and while waiting <em>after</em> it? About how many seconds
-  does each part last?</li>
-  <li><strong>Energy = power × time.</strong> Estimate the energy used while waiting again, now with the measured power
-  (power × time for each of the two parts, then add), and its share of the 3,502 J. Compare it with your question 3.</li>
-  <li><strong>Revisit questions 1–4.</strong> Write any answer you would now change, and what in the timeline made you change it.
-  Write "no change" if you would keep it.</li>
-  <li><strong>Predict.</strong> Version 2 keeps one agent process running and sends every turn to it. If that shortens the time with no
-  request in flight from about 42 s to about 11 s, at a similar waiting power, how much GPU energy would you expect to save?</li>
-  <li><strong>The whole machine.</strong> During the three turns, the CPU package used 4,230 J in Version 1 and 1,858 J in Version 2, while
-  its average power was similar (83 W and 90 W). Explain with energy = power × time. Which OS work did Version 2 avoid?</li>
-  <li><strong>Rate the timeline.</strong> The timeline helped me… (1 strongly disagree to 5 strongly agree)
-  (a) see where the GPU spent energy · (b) choose a change · (c) connect process creation to energy use.</li>
-  <li><strong>Confidence.</strong> How confident are you in your answers now? 1 to 5.</li>
+<p>Answer questions 1–5 again, now with the figure, in the <strong>Part B</strong> column of your sheet. Keep an answer or
+change it; do not erase your Part A answers. Then answer questions 6 and 7.</p>
+<ol>
+  <li><strong>Root cause.</strong> Version 1 uses more GPU energy than its work needs. What is the main reason?
+  <div class="choices">(a) Long answers: writing the answers (decode) takes most of the time.<br>
+  (b) Long prompts: reading the prompts (prefill) uses most of the energy.<br>
+  (c) Start-up waits: the GPU stays powered, with nothing to run, while each new agent process starts.<br>
+  (d) CPU scheduling: the model server gets too little CPU time.<br>
+  (e) A slow GPU: the GPU is too slow for this model.</div></li>
+  <li><strong>Best optimization.</strong> Which one change would save the most GPU energy for the same answers?
+  <div class="choices">(a) Use a faster GPU.<br>
+  (b) Unload the model from GPU memory after every turn.<br>
+  (c) Make the model give shorter answers.<br>
+  (d) Give the agent process a higher CPU priority (<code>nice</code>).<br>
+  (e) Keep one agent process running and send every turn to it.<br>
+  (f) Put several questions into one turn, so that fewer agent processes start.</div></li>
+  <li><strong>The OS at a turn's start.</strong> When a turn starts in Version 1, what does the OS do?
+  <div class="choices">(a) Wakes a thread inside the model server.<br>
+  (b) Loads the model into GPU memory.<br>
+  (c) Creates a new process (<code>fork()</code> + <code>exec()</code>) that loads the agent's code.<br>
+  (d) Nothing; the agent process is already running.</div></li>
+  <li><strong>OS analogy.</strong> Which OS component is the model server most like?
+  <div class="choices">(a) The file system. (b) The page-fault handler. (c) The CPU scheduler. (d) The shell.</div></li>
+  <li><strong>Confidence.</strong> How confident are you in your answers to questions 1 and 2? 1 (not at all) to 5 (very).</li>
+  <li><strong>Evidence.</strong> What in the figure did you use for questions 1 and 2? One sentence.</li>
+  <li><strong>Rate the figure.</strong> The figure helped me… (1 strongly disagree to 5 strongly agree)
+  (a) find the root cause · (b) choose an optimization · (c) connect process creation to energy use.</li>
 </ol>
 </section>
 
