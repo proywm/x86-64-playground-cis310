@@ -37,6 +37,9 @@ questions over three turns.</p>
 <p>In <strong>Version 1</strong>, every turn runs the command-line program, which <strong>starts a new agent process</strong>
 (the OS creates the process, and the agent loads its code and configuration). The new agent then sends one or more requests to
 the model server and exits when the turn ends.</p>
+<p><strong>The system we measured.</strong> Both programs run on one workstation. The agent runs on the CPU and sends each prompt
+to the model server over HTTP; the model server runs the model on the GPU. We measured the GPU board's power and the CPU's power.</p>
+<img src="setup.png" alt="System setup. You type a question. On one workstation, the CPU (AMD Threadripper PRO 5955WX) runs the operating system, the OpenClaw agent process (in Version 1 a new one for every turn, which exits when the turn ends) and the always-running model server process (vLLM). They exchange prompts and answers over HTTP inside the machine. The GPU (NVIDIA RTX 4090, 24 GB) holds the Qwen2.5-7B model weights, loaded once before the run, and computes only while a request runs (prefill, then decode). Measured: CPU package power and GPU board power. In many real deployments the model server runs on a separate GPU server.">
 <table class="facts">
 <tr><th>Measured for Version 1 (RTX 4090 GPU, three turns)</th><th></th></tr>
 <tr><td>Time from the first turn's start to the last turn's end</td><td>51.1 s</td></tr>
