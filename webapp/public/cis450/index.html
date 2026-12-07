@@ -49,7 +49,7 @@ the model server and exits when the turn ends.</p>
   <li><strong>Process creation.</strong> List what the OS and the agent must do each time a turn starts a new agent process.
   Which of these steps use the GPU?</li>
   <li><strong>Power while waiting.</strong> While a new agent process starts, the model server has no request to run, but the model
-  stays loaded in GPU memory. Predict the GPU's power above the empty board's idle power during that time:
+  stays loaded in GPU memory. Predict the GPU's average power above the empty board's idle power during that time:
   <div class="choices">(a) about 0 W · (b) 1–20 W · (c) 20–60 W · (d) more than 60 W.</div> Explain your choice.</li>
   <li><strong>Where did the energy go?</strong> Predict what share of the 3,502 J was used while <em>no</em> model request was in flight:
   <div class="choices">(a) under 10% · (b) 10–25% · (c) 25–50% · (d) over 50%.</div></li>
@@ -74,12 +74,14 @@ the model server and exits when the turn ends.</p>
 <p>Write in the <strong>Part B</strong> column and lines of your sheet. Do not erase your Part A answers.</p>
 <ol start="6">
   <li><strong>Read the timeline.</strong> About how many seconds, in total, does the GPU spend with <em>no</em> request in flight?
-  About how many watts above idle does it draw while waiting?</li>
-  <li><strong>Energy = power × time.</strong> Estimate the energy used while waiting, and its share of the 3,502 J.</li>
+  The waiting power is not the same throughout: about how many watts above idle does the GPU draw while waiting
+  <em>before</em> the first request, and while waiting <em>after</em> it?</li>
+  <li><strong>Energy = power × time.</strong> Estimate the energy used while waiting (power × time for each of the two parts, then add),
+  and its share of the 3,502 J.</li>
   <li><strong>Revisit questions 1–4.</strong> Write any answer you would now change, and what in the timeline made you change it.
   Write "no change" if you would keep it.</li>
-  <li><strong>Power states.</strong> Before the first request, the GPU waits at about 5 W above idle. After it has served requests, it
-  waits at about 40 W. Suggest an explanation in OS terms (for example, how a CPU frequency governor or idle states behave). What would
+  <li><strong>Power states.</strong> Why does the GPU wait at a lower power before its first request than after it has served
+  requests? Suggest an explanation in OS terms (for example, how a CPU frequency governor or idle states behave). What would
   you measure to check it?</li>
   <li><strong>Predict.</strong> Version 2 keeps one agent process running and sends every turn to it. If that shortens the time with no
   request in flight from about 42 s to about 11 s, at a similar waiting power, how much GPU energy would you expect to save?</li>
@@ -101,9 +103,9 @@ the model server and exits when the turn ends.</p>
 <h2>What to remember</h2>
 <ol>
   <li>A device that is <strong>idle but powered</strong> still uses energy. With the model loaded and nothing to run, this GPU drew
-  about 33 W above its empty-board idle power.</li>
-  <li><strong>Energy = power × time.</strong> In Version 1 the GPU waited about 42 s, which was 39% of its energy for the whole run.
-  Shortening the wait matters as much as speeding up the work.</li>
+  about 33 W above its empty-board idle power on average: about 5 W before its first request and 40–55 W after it had served requests.</li>
+  <li><strong>Energy = power × time.</strong> In Version 1 the GPU waited about 42 s, and that waiting used 39% of its energy for the
+  whole run. Shortening the wait can matter as much as speeding up the work.</li>
   <li>The fix was an <strong>OS-level change</strong>: keep one agent process running (a server) instead of creating a process for
   every turn. Version 2 cut the wait to about 11 s and used 30% less GPU energy, with the same answers.</li>
   <li>A total tells you <em>how much</em> energy was used; a timeline tells you <em>when</em> and <em>why</em>. Measure where the
