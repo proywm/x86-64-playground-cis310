@@ -41,17 +41,19 @@ Use a laptop with Chrome, Edge or Firefox; a phone screen is too small.</p>
 <ol>
   <li><strong>What does it compute?</strong> In your own words, what does this program do? Which value ends up in
   <code>result</code> for the given data, and why?</li>
-  <li><strong>Trace the loop.</strong> For each pass through the loop, write the value of <code>rcx</code>, the array element
-  being compared, and whether <code>je found</code> jumps (table on your sheet).</li>
+  <li><strong>The loop.</strong> How many times does the loop body run before <code>je found</code> jumps? What is in
+  <code>rcx</code> when it jumps?</li>
   <li><strong>Program counter (RIP).</strong> Step until the first <code>cmp rcx, rdx</code> is the next instruction.
-  What value is in RIP, and what does that value mean? What will RIP be after this instruction executes, and why?</li>
+  What value is in RIP, and what does it point to: an address in <em>instruction memory</em> or in <em>data memory</em>?
+  What will RIP be after this instruction executes, and why?</li>
   <li><strong>Stack pointer (RSP).</strong> Write RSP just before and just after <code>call linear_search</code>. By how much
-  did it change? What value did <code>call</code> store at the new top of the stack, and why does <code>ret</code> need it?</li>
-  <li><strong>One instruction, three steps.</strong> For <code>cmp [rsi + rcx*8], rdi</code>, describe what happens when the
-  processor <em>fetches</em> it, <em>decodes</em> it, and <em>executes</em> it. Which registers are read? Is memory read?
-  What changes?</li>
-  <li><strong>Cost.</strong> How many instructions execute from <code>_start</code> through <code>syscall</code> for
-  <code>target = 25</code>? How many if the target were not in the array? (Hint: count the instructions in one pass of the loop.)</li>
+  did it change? Does RSP point into instruction memory or data memory? (If you can: what did <code>call</code> save there?)</li>
+  <li><strong>One instruction.</strong> For <code>cmp [rsi + rcx*8], rdi</code> on the first pass of the loop: what does the
+  processor get from instruction memory, what does it read from data memory (address and value), and which registers does it read?
+  What does the instruction change?</li>
+  <li><strong>Memory traffic.</strong> (a) What causes the processor to access <em>instruction</em> memory, and how many times does
+  it do so from <code>_start</code> through <code>syscall</code>? (b) How many times does it read the array <code>values</code> from
+  <em>data</em> memory before it finds 25? Does <code>lea rsi, [rel values]</code> read data memory?</li>
   <li><strong>Confidence.</strong> How confident are you in your Part A answers? 1 (not at all) to 5 (very).</li>
 </ol>
 </section>
@@ -73,8 +75,8 @@ written. Use <strong>Replay last instruction</strong> to watch it again.</div>
   <li><strong>Revisit questions 1–6.</strong> For each, write any answer you would now change, and what in the view made you
   change it. Write "no change" if you would keep it.</li>
   <li><strong>Rate the view.</strong> The execution-cycle view helped me understand… (1 strongly disagree to 5 strongly agree)
-  (a) what RIP holds and how it changes · (b) what <code>call</code> and <code>ret</code> do to RSP and the stack ·
-  (c) what one instruction does step by step · (d) how many instructions the search executes.</li>
+  (a) what RIP points to and when instruction memory is read · (b) when data memory is read or written ·
+  (c) what one instruction does step by step · (d) what <code>call</code> does to RSP.</li>
   <li><strong>Most and least helpful.</strong> Which part of the view helped you most? Which part was confusing or not useful?</li>
   <li><strong>Confidence.</strong> How confident are you in your answers now? 1 to 5.</li>
 </ol>
@@ -82,7 +84,24 @@ written. Use <strong>Replay last instruction</strong> to watch it again.</div>
 
 <section id="finish" class="step" hidden>
 <h2>Finish</h2>
-<p>When the timer says time is up (or when you are done), hand your <strong>answer sheet</strong> to the facilitator. Thank you!</p>
+<p>When the timer says time is up (or when you are done), hand your <strong>answer sheet</strong> to the facilitator.</p>
+<button id="handedIn" class="start">I have handed in my answer sheet</button>
+</section>
+
+<section id="takeaway" class="step takeaway" hidden>
+<h2>What to remember</h2>
+<ol>
+  <li><strong>RIP</strong> holds the address of the <em>next</em> instruction, in <strong>instruction memory</strong>. Every
+  instruction is fetched from there using RIP, so instruction memory is read once for every instruction executed: 39 times in
+  this run.</li>
+  <li><strong>Data memory</strong> is touched only by instructions that load or store data. The search read the array 5 times to
+  find 25. <code>lea</code> only computes an address; it does not read memory. <code>call</code> and <code>ret</code> use the stack,
+  which is also in data memory.</li>
+  <li><strong>RSP</strong> points to the top of the stack in data memory. <code>call</code> moves it down by 8 bytes and saves
+  the address to return to; <code>ret</code> uses that address to come back.</li>
+  <li>Every fetch and every data access takes time and energy. Finding one value cost 39 instruction fetches and 5 array reads,
+  so the number of instructions and the data they move are the cost of a program.</li>
+</ol>
 </section>
 </main>
 <script src="../activity.js"></script>

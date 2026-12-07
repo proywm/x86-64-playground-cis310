@@ -9,7 +9,9 @@
   const key = `activity-${course}-startA`;
   const $ = (id) => document.getElementById(id);
   const ready = $('ready'), start = $('startA'), partA = $('partA'), partB = $('partB'),
-        lockedB = $('lockedB'), finish = $('finish'), timer = $('timer');
+        lockedB = $('lockedB'), finish = $('finish'), timer = $('timer'), takeaway = $('takeaway'),
+        handedIn = $('handedIn');
+  const doneKey = `activity-${course}-handedIn`;
 
   ready.addEventListener('change', () => { start.disabled = !ready.checked; });
 
@@ -36,6 +38,7 @@
     partB.hidden = !bOpen;
     lockedB.hidden = bOpen;
     finish.hidden = !bOpen;
+    if (takeaway) takeaway.hidden = !(localStorage.getItem(doneKey) || elapsed >= 2 * PART_MIN * 60000);
     if (!bOpen) {
       timer.textContent = `Part A · ${fmt(PART_MIN * 60000 - elapsed)} left · Part B opens automatically`;
       timer.className = 'timer a';
@@ -52,6 +55,11 @@
     if (!startedAt()) localStorage.setItem(key, String(Date.now()));
     render();
     partA.scrollIntoView({ behavior: 'smooth' });
+  });
+  if (handedIn) handedIn.addEventListener('click', () => {
+    localStorage.setItem(doneKey, '1');
+    render();
+    takeaway.scrollIntoView({ behavior: 'smooth' });
   });
   window.addEventListener('hashchange', render);
   setInterval(() => {

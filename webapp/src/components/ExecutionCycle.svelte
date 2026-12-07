@@ -66,6 +66,9 @@ function explainOperation(mnemonic: string) {
   const [opcode, operandText = ''] = mnemonic.trim().split(/\s+(.+)/, 2);
   const [destination = '', ...sources] = operandText.split(',');
   const alu = arithmetic.test(opcode);
+  // Stack instructions touch data memory without a bracketed operand.
+  if (/^(call|push)$/i.test(opcode)) return { alu: false, read: false, write: true };
+  if (/^(ret|pop)$/i.test(opcode)) return { alu: false, read: true, write: false };
   if (!alu && !move.test(opcode)) return { alu, read: false, write: false };
   const memoryDestination = destination.includes('[');
   return {

@@ -88,7 +88,23 @@ the model server and exits when the turn ends.</p>
 
 <section id="finish" class="step" hidden>
 <h2>Finish</h2>
-<p>When the timer says time is up (or when you are done), hand your <strong>answer sheet</strong> to the facilitator. Thank you!</p>
+<p>When the timer says time is up (or when you are done), hand your <strong>answer sheet</strong> to the facilitator.</p>
+<button id="handedIn" class="start">I have handed in my answer sheet</button>
+</section>
+
+<section id="takeaway" class="step takeaway" hidden>
+<h2>What to remember</h2>
+<ol>
+  <li>A device that is <strong>idle but powered</strong> still uses energy. With the model loaded and nothing to run, this GPU drew
+  about 33 W above its empty-board idle power.</li>
+  <li><strong>Energy = power × time.</strong> In Version 1 the GPU waited about 42 s, which was 39% of its energy for the whole run.
+  Shortening the wait matters as much as speeding up the work.</li>
+  <li>The fix was an <strong>OS-level change</strong>: keep one agent process running (a server) instead of creating a process for
+  every turn. Version 2 cut the wait to about 11 s and used 30% less GPU energy, with the same answers.</li>
+  <li>A total tells you <em>how much</em> energy was used; a timeline tells you <em>when</em> and <em>why</em>. Measure where the
+  time and energy go before choosing what to optimize.</li>
+</ol>
+<p><a href="results.html">See what Version 2 measured</a></p>
 </section>
 <p style="margin-top:24px;color:#64748b;font-size:.9rem">Measured on an NVIDIA RTX 4090 with one run of each version.
 Energy is the GPU board's energy above its idle power with no model loaded; power readings are shown as the board reports them.</p>
