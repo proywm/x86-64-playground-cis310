@@ -18,18 +18,24 @@ completing it, not for correct answers. It is also part of a research study on h
 answer every question as carefully and honestly as you can. A thoughtful wrong answer helps us more than a guess, and
 "I don't know" is a fine answer.</p>
 <section class="step background">
-<h2>Background (1 minute; you only need these five ideas)</h2>
-<ul>
-  <li><strong>GPU.</strong> A separate processor on its own board that does the language model's math. Like a CPU, it draws power
-  all the time, and more when it is working.</li>
-  <li><strong>Model server.</strong> A long-running process, like a daemon, that keeps the model in GPU memory and answers requests
-  from other processes.</li>
-  <li><strong>Model request.</strong> A process sends text (a prompt) to the model server; the server runs the model on the GPU and
-  sends text back.</li>
-  <li><strong>Idle power.</strong> What the GPU board draws with no model loaded and nothing to do: 38.7 W here. We report power
-  <em>above</em> that idle power.</li>
-  <li><strong>Energy = power × time.</strong> Joules = watts × seconds. 10 W for 20 s is 200 J.</li>
-</ul>
+<h2>Background (1 minute): new terms, mapped to OS ideas you already know</h2>
+<table class="facts map">
+<tr><th>New term in this activity</th><th>What you already know from OS</th></tr>
+<tr><td><strong>GPU</strong>: a separate processor on its own board that does the language model's math</td>
+    <td>Another processor, like a CPU core: it draws power even when idle, and more when busy</td></tr>
+<tr><td><strong>Model server</strong>: a process that keeps the model in GPU memory and answers requests</td>
+    <td>A daemon, like a web server or <code>sshd</code>: started once, keeps running, serves many clients</td></tr>
+<tr><td><strong>Model request</strong>: the agent sends a prompt and waits for the answer</td>
+    <td>A blocking call, like <code>read()</code> or an RPC: the caller waits until the reply arrives</td></tr>
+<tr><td><strong>A new agent process for every turn</strong></td>
+    <td><code>fork()</code> + <code>exec()</code> for every request, like a CGI script: the start-up cost is paid every time</td></tr>
+<tr><td><strong>GPU waiting</strong> while no request is running</td>
+    <td>A CPU with nothing to run because every process is blocked: powered on, doing no useful work</td></tr>
+<tr><td><strong>Idle power</strong>: what the GPU board draws with no model loaded and nothing to do (38.7 W)</td>
+    <td>We report power <em>above</em> this idle power</td></tr>
+<tr><td><strong>Energy = power × time</strong></td>
+    <td>Joules = watts × seconds: 10 W for 20 s is 200 J</td></tr>
+</table>
 </section>
 <section id="step1" class="step">
 <h2>Step 1 · Before you start (2 minutes)</h2>
@@ -69,7 +75,8 @@ Part A asks you to predict that; Part B shows you.</p>
 <p>Write your answers in the <strong>Part A</strong> column of your sheet.</p>
 <ol>
   <li><strong>Process creation.</strong> Each new agent process takes about 13 s before its first model request. List what the OS
-  and the agent do in that time. Which of these steps use the GPU?</li>
+  and the agent do in that time (think of <code>fork()</code>, <code>exec()</code>, loading code and libraries, reading files).
+  Which of these steps use the GPU?</li>
   <li><strong>Power while waiting.</strong> While a new agent process starts up, the model server has no request to run, but the model
   stays loaded in GPU memory. Predict the GPU's average power above the empty board's idle power during that time:
   <div class="choices">(a) about 0 W · (b) 1–20 W · (c) 20–60 W · (d) more than 60 W.</div> Explain your choice.</li>
@@ -110,9 +117,6 @@ area under the GPU line is the energy used while waiting.</p>
   (power × time for each of the two parts, then add), and its share of the 3,502 J. Compare it with your question 3.</li>
   <li><strong>Revisit questions 1–4.</strong> Write any answer you would now change, and what in the timeline made you change it.
   Write "no change" if you would keep it.</li>
-  <li><strong>Power states (optional).</strong> Why does the GPU wait at a lower power before its first request than after it has served
-  requests? Suggest an explanation in OS terms (for example, how a CPU frequency governor or idle states behave). What would
-  you measure to check it?</li>
   <li><strong>Predict.</strong> Version 2 keeps one agent process running and sends every turn to it. If that shortens the time with no
   request in flight from about 42 s to about 11 s, at a similar waiting power, how much GPU energy would you expect to save?</li>
   <li><strong>The whole machine.</strong> During the three turns, the CPU package used 4,230 J in Version 1 and 1,858 J in Version 2, while
