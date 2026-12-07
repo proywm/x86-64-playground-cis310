@@ -12,7 +12,9 @@ import Controls from './components/Controls.svelte';
 
 <PaneGroup direction="horizontal" class="pf__panegroup pf__panegroup--horizontal">
 
-	<Pane defaultSize={25} class="pf__pane pf__pane--h100">
+	<Pane defaultSize={28} class="pf__pane pf__pane--h100">
+		<PaneGroup direction="vertical" class="pf__panegroup pf__panegroup--vertical">
+			<Pane defaultSize={72} class="pf__pane">
 		<div class="pane">
 
           <Controls mobile={false} showEditor={true}/>
@@ -20,10 +22,23 @@ import Controls from './components/Controls.svelte';
             <Editor />
           </div>
 		</div>
+			</Pane>
+			<PaneResizer class="pf__resizer pf__resizer--horizontal" />
+			<Pane defaultSize={28} class="pf__pane">
+        <div class="pane">
+          <div class="pane__bar">
+            <p>Terminal</p>
+          </div>
+          <div class="pane__content">
+            <Terminal/>
+          </div>
+        </div>
+			</Pane>
+		</PaneGroup>
 	</Pane>
 
 	<PaneResizer class="pf__resizer pf__resizer--vertical" />
-	<Pane defaultSize={25} class="pf__pane pf__pane--h100">
+	<Pane defaultSize={37} class="pf__pane pf__pane--h100">
 		<div class="pane">
           <div class="pane__bar">
             <p>Disassembly</p>
@@ -35,7 +50,7 @@ import Controls from './components/Controls.svelte';
 	</Pane>
 
 	<PaneResizer class="pf__resizer pf__resizer--vertical" />
-	<Pane defaultSize={20} class="pf__pane pf__pane--h100">
+	<Pane defaultSize={35} class="pf__pane pf__pane--h100">
 		<PaneGroup direction="vertical" class="pf__panegroup pf__panegroup--vertical">
 			<Pane defaultSize={50} class="pf__pane">
         <div class="pane">
@@ -51,25 +66,14 @@ import Controls from './components/Controls.svelte';
 			<Pane defaultSize={50} class="pf__pane">
         <div class="pane">
           <div class="pane__bar">
-            <p>Terminal</p>
-          </div>
-          <div class="pane__content">
-            <Terminal/>
-          </div>
-        </div>
-			</Pane>
-		</PaneGroup>
-	</Pane>
-  <PaneResizer class="pf__resizer pf__resizer--vertical" />
-	<Pane defaultSize={30} class="pf__pane pf__pane--h100">
-		<div class="pane">
-          <div class="pane__bar">
             <p>Memory</p>
           </div>
           <div class="pane__content">
             <Hexdump />
           </div>
-		</div>
+        </div>
+			</Pane>
+		</PaneGroup>
 	</Pane>
 </PaneGroup>
 
